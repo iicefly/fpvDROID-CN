@@ -213,12 +213,12 @@ class MainActivityScenariosTest : AppHarness() {
         advance(300)
         layOut(1560, 720)
         val tile = preview()
-        assertEquals("no lower than a finger needs", tile.dpi(MenuView.TAB_MIN_DP), tab("Channel").height)
+        assertEquals("no lower than a finger needs", tile.dpi(MenuView.TAB_MIN_DP), tab(R.string.tab_channel).height)
         assertTrue("most of a 4:3 picture's shape: ${tile.width} x ${tile.height}", tile.height >= tile.dpi(100f))
 
         layOut(1560, 940)   // 470 dp, the menu's full height: all of the shape, and the tabs no lower than it takes
         assertEquals(tile.width * 3 / 4f, tile.height.toFloat(), 1f)
-        assertTrue("${tab("Channel").height}", tab("Channel").height > tile.dpi(MenuView.TAB_MIN_DP))
+        assertTrue("${tab(R.string.tab_channel).height}", tab(R.string.tab_channel).height > tile.dpi(MenuView.TAB_MIN_DP))
     }
 
     /** Over the preview the dot and the headline; once the picture locks, only the dot (the words stay at the foot). */
@@ -490,7 +490,7 @@ class MainActivityScenariosTest : AppHarness() {
         assertFalse("not offered at 20", toggle.isEnabled)
         assertFalse("nor is the row that works it", row.isEnabled)
         val words = views(row).filterIsInstance<android.widget.TextView>()
-        assertTrue("it says why", words.any { it.text.toString().endsWith("Needs sample rate 40") })
+        assertTrue("it says why", words.any { it.text.toString().endsWith("需采样率 40") })
         assertTrue("greyed out", words.isNotEmpty() && words.all { it.alpha == 0.4f })
 
         pick(control(R.string.sample_rate) as Segmented, 0, 2)

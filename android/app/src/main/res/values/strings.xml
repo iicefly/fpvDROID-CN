@@ -146,7 +146,7 @@
     <string name="picture_delay">画面延迟 顶部 %1$.0f ms，底部 %2$.0f ms</string>
     <string name="picture_delay_front">画面延迟 顶部 %1$.0f ms，底部 %2$.0f ms，直接绘制到屏幕</string>
     <string name="picture_delay_queued">画面延迟 顶部 %1$.0f ms，底部 %2$.0f ms，先进入显示队列</string>
-    <string name="picture_delay_display">显示 %1$.0f Hz</string>
+    <string name="picture_delay_display">%1$.0f Hz 显示</string>
 
     <!-- ======================================================================== Spectrum tab -->
     <string name="picker_channels">信道</string>

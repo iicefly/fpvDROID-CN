@@ -22,13 +22,13 @@ class KeepingUpScenariosTest : MenuScenarioSteps() {
     fun blocksLostAnywhereOnTheWayAreCountedOnTheSignalTab() {
         running()
         advance(500)
-        assertTrue(statsText(), statsText().contains(" 0 dropped"))
+        assertTrue(statsText(), statsText().contains("掉落 0"))
         assertNotEquals(str(R.string.overload_advice), detail)
 
         fake.dropped = 2
         fake.streamDropped = 5
         advance(500)
-        assertTrue("the numbers count the USB link's drops too: ${statsText()}", statsText().contains(" 7 dropped"))
+        assertTrue("the numbers count the USB link's drops too: ${statsText()}", statsText().contains("掉落 7"))
     }
 
     /** The picture's delay, while a picture is locked: as far along the way to the screen as it was measured. */
@@ -87,7 +87,7 @@ class KeepingUpScenariosTest : MenuScenarioSteps() {
         fake.decodeDropped = 3
         advance(500)
         assertEquals(str(R.string.hdzero_overload_advice), detail)
-        assertTrue("counted: ${statsText()}", statsText().contains(" 3 dropped"))
+        assertTrue("counted: ${statsText()}", statsText().contains("掉落 3"))
         advance(6000)
         assertNotEquals(str(R.string.hdzero_overload_advice), detail)
     }
@@ -100,7 +100,7 @@ class KeepingUpScenariosTest : MenuScenarioSteps() {
         // the radio holds none of them against the phone), then one now and then while busy: counted, nothing said
         fake.streamDropped = 38
         advance(500)
-        assertTrue("it is counted: ${statsText()}", statsText().contains(" 38 dropped"))
+        assertTrue("it is counted: ${statsText()}", statsText().contains("掉落 38"))
         assertNotEquals(str(R.string.overload_advice), detail)
         fake.streamDropped = 40; fake.lateBusy = KeepingUp.LATE_BLOCKS - 1L
         advance(500)
@@ -115,7 +115,7 @@ class KeepingUpScenariosTest : MenuScenarioSteps() {
         fake.lateBusy = 1   // the others have left the window
         advance(500)
         assertNotEquals(str(R.string.overload_advice), detail)
-        assertTrue("still counted: ${statsText()}", statsText().contains(" 41 dropped"))
+        assertTrue("still counted: ${statsText()}", statsText().contains("掉落 41"))
         assertEquals(State.RUNNING, link.state)
     }
 }

@@ -97,7 +97,7 @@ class UsbLinkScenariosTest : AppHarness() {
 
     // ------------------------------------------------------------------------------------------ 5. the radio dies
     /** It [says] that in plain words on the status line, with [cause] (when given) kept for the Signal tab. */
-    private fun assertReopensAndTunesAgain(maxDetectMs: Long, says: String = "The radio stopped.", cause: String? = null) {
+    private fun assertReopensAndTunesAgain(maxDetectMs: Long, says: String = str(R.string.link_radio_stopped), cause: String? = null) {
         val detect = advanceUntil("the app to close the dead radio", maxDetectMs) { fake.count("close") == 1 }
         assertEquals(State.WAITING, link.state)
         assertEquals(says, link.message)
@@ -409,7 +409,7 @@ class UsbLinkScenariosTest : AppHarness() {
         running()
         advance(1000)
         fake.freezeBanks = true
-        assertReopensAndTunesAgain(maxDetectMs = 6000, says = "The adapter stopped sending data.")
+        assertReopensAndTunesAgain(maxDetectMs = 6000, says = str(R.string.link_no_data))
         assertTrue("stall declared after $lastDetect ms, expected just over 4000", lastDetect in 4000..4600)
     }
 

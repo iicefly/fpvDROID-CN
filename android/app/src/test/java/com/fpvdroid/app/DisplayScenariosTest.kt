@@ -33,16 +33,16 @@ class DisplayScenariosTest : MenuScenarioSteps() {
         showTab(R.string.tab_picture)
         assertTrue("on unless it was set", savedSettings().maxScreenHz)
         val said = { views(menu).filterIsInstance<SettingRow>().first { it.control === control(R.string.max_screen_hz) }.detailView.text.toString() }
-        assertTrue(said(), said().endsWith("\nScreen now 60 Hz"))
+        assertTrue(said(), said().endsWith("\n当前屏幕 60 Hz"))
         click(control(R.string.max_screen_hz))
         assertFalse(savedSettings().maxScreenHz)
         click(control(R.string.max_screen_hz))
         assertTrue(savedSettings().maxScreenHz)
         // an open menu can hold the screen at a faster rate than it has with the picture alone: both are said
         menu.showScreenHz(120f, 59.94f)
-        assertTrue(said(), said().endsWith("\nScreen now 120 Hz, 59.94 Hz with the menu closed"))
+        assertTrue(said(), said().endsWith("\n当前屏幕 120 Hz，菜单关闭时 59.94 Hz"))
         menu.showScreenHz(120f, 120f)
-        assertTrue(said(), said().endsWith("\nScreen now 120 Hz"))
+        assertTrue(said(), said().endsWith("\n当前屏幕 120 Hz"))
     }
 
     @Test
