@@ -1,14 +1,21 @@
 :root {
   color-scheme: dark;
-  --text: #e8eaed;
-  --dim: #9aa0a6;
-  --glass: rgba(32, 33, 36, 0.78);
-  --line: rgba(255, 255, 255, 0.14);
-  --panel: #292a2d;
-  --accent: #8ab4f8;
-  --good: #81c995;
-  --mid: #fdd663;
-  --bad: #f28b82;
+  /* Android Skin.kt: TEXT 242/255/255, TEXT_2 194, TEXT_3 150, PANEL rgb(20,22,26) */
+  --text: rgb(255, 255, 255);
+  --text-2: rgba(255, 255, 255, 0.76);
+  --dim: rgba(255, 255, 255, 0.59);
+  --faint: rgba(255, 255, 255, 0.39);
+  --glass: rgb(20, 22, 26);
+  --panel: rgb(20, 22, 26);
+  --line: rgba(255, 255, 255, 0.12);
+  --fill: rgba(255, 255, 255, 0.09);
+  --fill-strong: rgba(255, 255, 255, 0.16);
+  --accent: rgb(61, 220, 180);
+  --on-light: rgb(16, 18, 22);
+  --good: rgb(61, 220, 180);
+  --mid: rgb(255, 182, 72);
+  --bad: rgb(255, 112, 112);
+  --wifi: rgb(150, 160, 255);
   font: 13px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 * { box-sizing: border-box; }
@@ -45,8 +52,8 @@ code { font: 12px ui-monospace, "Cascadia Mono", Consolas, monospace; background
 #osd .ch { font-weight: 700; color: #fff; }
 #osd .sep { width: 1px; height: 12px; background: rgba(255, 255, 255, 0.18); }
 #osd button { all: unset; cursor: pointer; width: 20px; height: 20px; display: inline-grid; place-items: center;
-  border-radius: 4px; color: #bdc1c6; font-size: 12px; }
-#osd button:hover { background: rgba(255, 255, 255, 0.12); color: #fff; }
+  border-radius: 4px; color: var(--text-2); font-size: 12px; }
+#osd button:hover { background: var(--fill); color: var(--text); }
 .good { color: var(--good); } .mid { color: var(--mid); } .bad { color: var(--bad); }
 #osd-show { position: absolute; left: 10px; bottom: 10px; z-index: 2; border-radius: 999px; padding: 4px 10px;
   font-weight: 600; font-size: 11px; color: #fff; cursor: pointer; }
@@ -68,13 +75,16 @@ code { font: 12px ui-monospace, "Cascadia Mono", Consolas, monospace; background
 #card .lead { margin: 0 0 14px; }
 #card .actions { display: flex; gap: 8px; justify-content: center; margin: 4px 0 12px; }
 #card .small { margin: 0; }
-button.primary { border: 0; background: var(--accent); color: #202124; font-weight: 600; padding: 7px 18px;
+#dvr-path { margin-top: 6px; line-height: 1.5; }
+button.primary { border: 0; background: var(--accent); color: var(--on-light); font-weight: 600; padding: 7px 18px;
   border-radius: 999px; cursor: pointer; }
-button.primary:hover { background: #aecbfa; }
+button.primary:hover { background: var(--good); }
+button.primary.secondary { background: transparent; color: var(--text); border: 1px solid var(--line); }
+button.primary.secondary:hover { background: var(--fill); }
 button.primary:disabled { opacity: 0.5; cursor: default; }
-.progress { position: relative; height: 18px; background: rgba(255, 255, 255, 0.06); border-radius: 4px;
+.progress { position: relative; height: 18px; background: var(--fill); border-radius: 4px;
   overflow: hidden; margin: 0 0 10px; }
-.progress div { height: 100%; width: 0; background: rgba(138, 180, 248, 0.35); transition: width 0.3s; }
+.progress div { height: 100%; width: 0; background: var(--accent); opacity: 0.5; transition: width 0.3s; }
 .progress span { position: absolute; inset: 0; display: grid; place-items: center; font-size: 11px; }
 
 .backdrop { position: absolute; inset: 0; z-index: 4; background: rgba(0, 0, 0, 0.45); display: grid;
@@ -82,19 +92,82 @@ button.primary:disabled { opacity: 0.5; cursor: default; }
 .dialog { width: min(420px, 100%); max-height: calc(100vh - 32px); display: flex; flex-direction: column; }
 .dialog.wide { width: min(560px, 100%); }
 .dialog-head { display: flex; justify-content: space-between; align-items: center; padding: 10px 10px 10px 16px;
-  font-weight: 600; border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
+  font-weight: 600; border-bottom: 1px solid var(--line); }
 .dialog-body { padding: 12px 16px 14px; overflow: auto; user-select: text; }
+/* Android-style split: left rail (一级菜单) + right content (二级) */
+.dialog.split { width: min(720px, 100%); }
+.split-body { display: flex; min-height: 0; flex: 1; }
+.rail { display: flex; flex-direction: column; gap: 2px; width: 150px; flex: 0 0 150px;
+  padding: 10px 8px; border-right: 1px solid var(--line); overflow-y: auto; }
+.rail button { all: unset; cursor: pointer; text-align: left; padding: 9px 12px; border-radius: 8px;
+  font-size: 13px; color: var(--text-2); }
+.rail button:hover { background: var(--fill); }
+.rail button.on { background: var(--accent); color: var(--on-light); font-weight: 600; }
+/* preview tile docked at the rail's bottom (Android PreviewTile): the rail panel has a rounded
+   opening there, so the live picture shows through; tile border runs just inside the panel curve. */
+.rail { position: relative; }
+#preview-tile { margin-top: auto; border-radius: 10px; overflow: hidden; border: 1px solid var(--line);
+  background: #000; flex: none; }
+#preview { width: 100%; height: auto; display: block; }
+.split-content { flex: 1; padding: 12px 16px 14px; overflow-y: auto; min-width: 0; }
+.split-content .page + .page { margin-top: 4px; }
+@media (max-width: 560px) {
+  .dialog.split { width: 100%; }
+  .split-body { flex-direction: column; }
+  .rail { flex-direction: row; width: 100%; flex: none; border-right: 0; border-bottom: 1px solid var(--line); overflow-x: auto; }
+}
 button.x { all: unset; cursor: pointer; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 4px;
-  color: #bdc1c6; }
-button.x:hover { background: rgba(255, 255, 255, 0.1); }
+  color: var(--text-2); }
+button.x:hover { background: var(--fill); }
 .section-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
 .section-head h2 { margin: 0; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase;
-  color: var(--dim); }
+  color: var(--faint); }
 .section-head button.primary { padding: 5px 14px; }
+.bands { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }
+.bands button { border: 1px solid var(--line); background: transparent; color: var(--text);
+  border-radius: 6px; padding: 4px 10px; cursor: pointer; font-variant-numeric: tabular-nums; }
+.bands button:hover { background: var(--fill); }
+.bands button.on { background: var(--accent); color: var(--on-light); border-color: var(--accent); font-weight: 600; }
+.signal-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px 14px; }
+.signal-grid > div { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.signal-grid .dim { font-size: 12px; }
+.signal-grid b { font-variant-numeric: tabular-nums; font-weight: 600; }
+.spectrum-wrap { margin-top: 4px; }
+#spectrum { width: 100%; height: 200px; border: 1px solid var(--line); border-radius: 8px; background: rgba(0, 0, 0, 0.35); display: block; }
+#spectrum-note { margin-top: 6px; }
+.opt-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--line); }
+.opt-row:last-child { border-bottom: 0; }
+.opt-row > span { font-size: 13px; }
+.opt-row b { font-variant-numeric: tabular-nums; font-weight: 600; min-width: 44px; text-align: right; }
+.seg { display: flex; gap: 4px; }
+.seg button { border: 1px solid var(--line); background: transparent; color: var(--text); border-radius: 6px; padding: 4px 10px; cursor: pointer; font-size: 12px; }
+.seg button.on { background: var(--accent); color: var(--on-light); border-color: var(--accent); font-weight: 600; }
+input[type="range"] { flex: 1; max-width: 160px; accent-color: var(--accent); }
+.switch { position: relative; display: inline-block; width: 38px; height: 22px; }
+.switch input { opacity: 0; width: 0; height: 0; }
+.switch span { position: absolute; inset: 0; border-radius: 999px; background: rgba(255,255,255,0.18); transition: 0.2s; cursor: pointer; }
+.switch span::before { content: ""; position: absolute; left: 3px; top: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: 0.2s; }
+.switch input:checked + span { background: var(--accent); }
+.switch input:checked + span::before { transform: translateX(16px); }
+/* disabled row: offset tuning is unavailable at 20 MS/s (Android offsetRow.setAvailable) */
+.opt-row.disabled { opacity: 0.45; }
+.opt-row.disabled .switch { cursor: default; }
+.switch input:disabled + span { cursor: default; }
+/* goggles: two copies side by side */
+#stage.goggles #video { width: min(50vw, calc(100vh * 4 / 3 / 2)); height: min(100vh, calc(100vw * 3 / 4)); }
+#stage.goggles #video.eye-right { transform: translate(0, -50%); }
+/* status line (Android StatusLine) across the top of the menu */
+#status-line { position: absolute; left: 16px; right: 16px; top: 12px; z-index: 3; display: flex; align-items: center;
+  gap: 10px; padding: 8px 14px; border-radius: 10px; font-size: 13px; }
+#status-line .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--faint); flex: none; }
+#status-line .dot.on { background: var(--good); }
+#status-line .dot.err { background: var(--bad); }
+#status-title { font-weight: 600; color: var(--text); }
+#status-detail { flex: 1; text-align: right; color: var(--text-2); font-variant-numeric: tabular-nums; }
 #pilots .row { display: grid; grid-template-columns: 34px 1fr auto 62px; gap: 10px; align-items: center;
   padding: 7px 8px; border-radius: 6px; cursor: pointer; font-variant-numeric: tabular-nums; }
-#pilots .row:hover { background: rgba(255, 255, 255, 0.06); }
-#pilots .row.on { background: rgba(138, 180, 248, 0.16); }
+#pilots .row:hover { background: var(--fill); }
+#pilots .row.on { background: var(--fill-strong); }
 #pilots .row b { color: #fff; }
 #pilots .tag { font-size: 11px; color: var(--accent); text-align: right; }
 #pilots-note { margin: 8px 0 0; }

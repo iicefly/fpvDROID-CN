@@ -1258,6 +1258,34 @@ scripts/build-android.sh      # android/app/build/outputs/apk/debug/app-debug.ap
 scripts/build-web.sh          # build/web/site; serve it with: node web/serve.mjs (http://localhost:8080)
 ```
 
+### Electron desktop shell (macOS / Windows)
+
+The web build can be wrapped in an Electron app under `desktop/electron/`. The
+shell serves the built site over a local static server (`127.0.0.1`) and forces
+the COOP/COEP cross-origin isolation headers the WASM pthreads +
+SharedArrayBuffer require; localhost is a secure context for WebUSB.
+
+```sh
+# 1. build the web site first (build/web/site)
+scripts/build-web.sh
+
+# 2. install the shell deps (ELECTRON_MIRROR speeds the Electron binary download)
+cd desktop/electron
+ELECTRON_MIRROR="https://registry.npmmirror.com/-/binary/electron/" npm install
+
+# 3. dev: open a desktop window against build/web/site
+npm run dev
+
+# 4. package: macOS arm64 .dmg (Windows x64 NSIS is configured for a later step)
+npm run dist
+```
+
+Packaged output lands in `desktop/electron/dist/`. At runtime the shell looks for
+the site in `./renderer` (bundled in resources) and falls back to the dev path
+`../../build/web/site`. WebUSB device enumeration/claim goes through the Chromium
+device picker; an adapter that does not enumerate here needs a native libusb
+fallback (not part of this shell).
+
 `scripts/build-desktop.sh` builds the native unit tests too (`native/tests/`) and runs them. By themselves:
 
 ```sh

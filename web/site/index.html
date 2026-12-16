@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>fpvDROID</title>
-<meta name="description" content="Analog FPV video receiver in the browser: a TP-Link Archer T4U v3, T3U or T3U Plus over WebUSB.">
+<meta name="description" content="浏览器内的模拟 FPV 图传接收机：通过 WebUSB 使用 TP-Link Archer T4U v3、T3U 或 T3U Plus 网卡。">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <!-- GitHub Pages cannot send COOP/COEP; this adds them (the first visit reloads once). Must load first. -->
 <script src="coi-serviceworker.js"></script>
@@ -13,49 +13,139 @@
 <body>
 <div id="stage">
   <canvas id="video" width="720" height="484"></canvas>
-  <div id="nopic" hidden>No picture</div>
+  <div id="nopic" hidden>无画面</div>
 
   <div id="osd" class="glass" hidden>
     <span class="ch" id="osd-ch"></span><span id="osd-mhz"></span>
     <span class="sep"></span>
-    <span><span class="dim">SNR</span> <b id="osd-snr">–</b> <span class="dim">dB</span></span>
+    <span><span class="dim">信噪比</span> <b id="osd-snr">–</b> <span class="dim">dB</span></span>
     <span class="sep"></span>
     <span class="dim" id="osd-lat">– ms</span>
-    <button id="osd-hide" title="Hide (O)" aria-label="Hide the OSD">✕</button>
+    <button id="osd-hide" title="隐藏（O）" aria-label="隐藏 OSD 信息条">✕</button>
   </div>
-  <button id="osd-show" class="glass small" hidden title="Show the OSD (O)">OSD</button>
+  <button id="osd-show" class="glass small" hidden title="显示 OSD 信息条（O）">OSD</button>
 
-  <button id="gear" class="corner glass" hidden title="Settings" aria-label="Settings">
+  <!-- Android-style status line over the menu -->
+  <div id="status-line" class="glass" hidden>
+    <span id="status-dot" class="dot"></span>
+    <span id="status-title">fpvDROID</span>
+    <span id="status-detail" class="dim"></span>
+  </div>
+
+  <button id="gear" class="corner glass" hidden title="设置" aria-label="设置">
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 0 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 0 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 0 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 0 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
   </button>
-  <button id="fs" class="corner br glass" title="Full screen (F)" aria-label="Full screen">
+  <button id="fs" class="corner br glass" title="全屏（F）" aria-label="全屏">
     <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path id="fs-icon" d="M1.5 5.5v-4h4M10.5 1.5h4v4M14.5 10.5v4h-4M5.5 14.5h-4v-4"/></svg>
   </button>
 
   <!-- the start card: connecting, scanning, errors -->
   <div id="card" class="panel">
     <h1>fpvDROID</h1>
-    <p class="lead" id="card-text">Analog FPV video in your browser.</p>
+    <p class="lead" id="card-text">在浏览器中接收模拟 FPV 图传。</p>
     <div id="card-progress" class="progress" hidden><div></div><span></span></div>
     <div class="actions">
-      <button id="connect" class="primary">Connect</button>
-      <button id="rescan" class="primary" hidden>Scan again</button>
+      <button id="connect" class="primary">连接</button>
+      <button id="browse" class="primary secondary">浏览界面</button>
+      <button id="rescan" class="primary" hidden>重新扫描</button>
     </div>
-    <p class="small dim" id="card-help">Plug in your TP-Link Archer T4U v3, T3U or T3U Plus, then click Connect.
-      <a href="#" id="guide-link">First time on Windows?</a></p>
+    <p class="small dim" id="card-help">插入 TP-Link Archer T4U v3、T3U 或 T3U Plus 网卡，然后点击“连接”。
+      <a href="#" id="guide-link">Windows 首次使用？</a></p>
   </div>
 
-  <!-- settings -->
+  <!-- settings: left rail (一级菜单) + right body (二级内容) -->
   <div id="settings" class="backdrop" hidden>
-    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="settings-title">
-      <div class="dialog-head"><span id="settings-title">Settings</span><button class="x" data-close aria-label="Close">✕</button></div>
-      <div class="dialog-body">
-        <section>
-          <div class="section-head"><h2>Channels</h2><button id="scan" class="primary">Scan</button></div>
-          <div id="scan-progress" class="progress" hidden><div></div><span></span></div>
-          <div id="pilots"></div>
-          <p class="small dim" id="pilots-note">Scans 5.36–5.95 GHz (bands A, B, E, F, R and L) for analog video, about 3 s.</p>
-        </section>
+    <div class="dialog split" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+      <div class="dialog-head"><span id="settings-title">设置</span><button class="x" data-close aria-label="关闭">✕</button></div>
+      <div class="split-body">
+        <nav id="rail" class="rail" role="tablist" aria-label="一级菜单">
+          <button data-page="channel" class="on">信道</button>
+          <button data-page="spectrum">频谱</button>
+          <button data-page="view">画面</button>
+          <button data-page="picture">图像</button>
+          <button data-page="signal">信号</button>
+          <button data-page="dvr">录像</button>
+          <div id="preview-tile" class="glass" hidden>
+            <canvas id="preview" width="204" height="136"></canvas>
+          </div>
+        </nav>
+        <div class="split-content">
+          <section class="page" data-page="channel">
+            <div class="section-head"><h2>信道</h2><button id="scan" class="primary">扫描</button></div>
+            <div id="band-picker" class="bands" role="tablist" aria-label="频段"></div>
+            <div id="scan-progress" class="progress" hidden><div></div><span></span></div>
+            <div id="pilots"></div>
+            <p class="small dim" id="pilots-note">扫描 5.36–5.95 GHz（A、B、E、F、R、L 频段）寻找模拟图传，约 3 秒。</p>
+          </section>
+          <section class="page" data-page="spectrum" hidden>
+            <div class="section-head"><h2>频谱</h2><button id="sweep" class="primary">扫频</button></div>
+            <div class="opt-row"><span>信号系统</span><div class="seg" id="spec-system">
+              <button data-v="analog" class="on">模拟</button><button data-v="dji">DJI</button><button data-v="hdzero">HDZero</button></div></div>
+            <div class="opt-row" id="spec-dji-row" hidden><span>DJI 型号</span><div class="seg" id="spec-dji">
+              <button data-v="0" class="on">V1/V2</button><button data-v="1">O3</button><button data-v="2">O4</button></div></div>
+            <div id="spec-band-row" class="bands" role="tablist" aria-label="频段"></div>
+            <div class="spectrum-wrap">
+              <canvas id="spectrum" width="520" height="200" aria-label="频谱图"></canvas>
+              <p class="small dim" id="spectrum-note">彩色刻度为所选系统的信道位置；色块为识别到的数字图传 / Wi-Fi，折线为接收电平。</p>
+            </div>
+          </section>
+          <section class="page" data-page="view" hidden>
+            <div class="section-head"><h2>画面</h2></div>
+            <div class="opt-row"><span>画幅</span><div class="seg" id="view-aspect">
+              <button data-v="4:3" class="on">4:3</button><button data-v="16:9">16:9</button></div></div>
+            <div class="opt-row"><span>适配</span><div class="seg" id="view-fit">
+              <button data-v="fit" class="on">保持比例</button><button data-v="stretch">拉伸填满</button><button data-v="crop">裁剪填满</button></div></div>
+            <div class="opt-row"><span>缩放</span><input type="range" id="view-scale" min="0.5" max="2" step="0.05" value="1"><b id="view-scale-val">1.00×</b></div>
+            <div class="opt-row"><span>眼镜双目</span><label class="switch"><input type="checkbox" id="view-goggles"><span></span></label></div>
+            <div class="opt-row" id="eye-spacing-row" hidden><span>瞳距</span><input type="range" id="view-eye" min="-1" max="1" step="0.05" value="0"><b id="view-eye-val">0.00</b></div>
+            <div class="opt-row" id="eye-x-row" hidden><span>水平偏移</span><input type="range" id="view-eye-x" min="-1" max="1" step="0.05" value="0"><b id="view-eye-x-val">0.00</b></div>
+            <div class="opt-row" id="eye-y-row" hidden><span>垂直偏移</span><input type="range" id="view-eye-y" min="-1" max="1" step="0.05" value="0"><b id="view-eye-y-val">0.00</b></div>
+            <div class="opt-row"><span>屏幕亮度</span><div class="seg" id="view-brightness-mode">
+              <button data-v="auto" class="on">自动</button><button data-v="set">手动</button></div></div>
+            <div class="opt-row" id="brightness-row" hidden><span>亮度</span><input type="range" id="view-brightness" min="0" max="1" step="0.01" value="1"><b id="view-brightness-val">100%</b></div>
+          </section>
+          <section class="page" data-page="picture" hidden>
+            <div class="section-head"><h2>图像</h2></div>
+            <div class="opt-row"><span>梳状滤波</span><label class="switch"><input type="checkbox" id="pic-comb" checked><span></span></label></div>
+            <div class="opt-row"><span>平滑扫描线</span><label class="switch"><input type="checkbox" id="pic-smooth" checked><span></span></label></div>
+            <div class="opt-row"><span>低延迟分片</span><label class="switch"><input type="checkbox" id="pic-strips"><span></span></label></div>
+            <div class="opt-row"><span>HDZero OSD</span><label class="switch"><input type="checkbox" id="pic-hdz-osd" checked><span></span></label></div>
+            <div class="opt-row"><span>HDZero 坏块保持</span><label class="switch"><input type="checkbox" id="pic-hdz-hide" checked><span></span></label></div>
+          </section>
+          <section class="page" data-page="signal" hidden>
+            <div class="section-head"><h2>信号</h2></div>
+            <div id="signal" class="signal-grid">
+              <div><span class="dim">采样率</span><b id="sig-msps">–</b></div>
+              <div><span class="dim">增益</span><b id="sig-gain">–</b></div>
+              <div><span class="dim">分集天线</span><b id="sig-diversity">–</b></div>
+              <div><span class="dim">天线 A 信噪比</span><b id="sig-snr-a">–</b></div>
+              <div><span class="dim">天线 B 信噪比</span><b id="sig-snr-b">–</b></div>
+              <div><span class="dim">DSP 负载</span><b id="sig-dsp">–</b></div>
+              <div><span class="dim">解码负载</span><b id="sig-decode">–</b></div>
+              <div><span class="dim">丢块</span><b id="sig-dropped">–</b></div>
+              <div><span class="dim">重启</span><b id="sig-restarts">–</b></div>
+              <div><span class="dim">链路状态</span><b id="sig-state">–</b></div>
+            </div>
+            <div class="opt-row"><span>采样率</span><div class="seg" id="sig-rate">
+              <button data-v="40" class="on">40 MS/s</button><button data-v="20">20 MS/s</button></div></div>
+            <div class="opt-row" id="offset-row"><span>偏移调谐</span><label class="switch"><input type="checkbox" id="sig-offset" checked><span></span></label></div>
+            <div class="opt-row"><span>盲点修复</span><label class="switch"><input type="checkbox" id="sig-blind" checked><span></span></label></div>
+            <div class="opt-row"><span>增益（自动）</span><label class="switch"><input type="checkbox" id="sig-gain-auto" checked><span></span></label></div>
+            <div class="opt-row" id="gain-row" hidden><span>增益 dB</span><input type="range" id="sig-gain" min="0" max="45" step="1" value="18"><b id="sig-gain-val">18</b></div>
+            <div class="opt-row"><span>分集天线</span><div class="seg" id="sig-diversity">
+              <button data-v="off" class="on">关闭</button><button data-v="combine">合并</button><button data-v="best">最佳</button></div></div>
+          </section>
+          <section class="page" data-page="dvr" hidden>
+            <div class="section-head"><h2>录像</h2><button id="dvr-toggle" class="primary">开始录制</button></div>
+            <div class="opt-row"><span>自动录像</span><label class="switch"><input type="checkbox" id="dvr-auto"><span></span></label></div>
+            <div class="opt-row"><span>画质码率</span><div class="seg" id="dvr-quality">
+              <button data-v="low">省流</button><button data-v="balanced" class="on">均衡</button><button data-v="best">高清</button></div></div>
+            <div class="opt-row"><span>录制状态</span><b id="dvr-state">未录制</b></div>
+            <div class="opt-row"><span>时长</span><b id="dvr-time">00:00</b></div>
+            <p class="small dim" id="dvr-note">锁定模拟画面后自动起录、丢帧后自动停存；停止后自动下载 WebM 文件。浏览器编码能力有限，分辨率与帧率以实际为准。</p>
+            <p class="small dim" id="dvr-path">录像默认保存到浏览器的下载目录：macOS 为「下载」文件夹（~/Downloads），Windows 为「下载」文件夹（C:\Users\用户名\Downloads）；若浏览器开启了下载前询问位置，则按弹窗选择的目录保存。</p>
+          </section>
+        </div>
       </div>
     </div>
   </div>
@@ -63,28 +153,26 @@
   <!-- the Windows (and Linux) driver guide -->
   <div id="guide" class="backdrop" hidden>
     <div class="dialog wide" role="dialog" aria-modal="true" aria-labelledby="guide-title">
-      <div class="dialog-head"><span id="guide-title">Set up the adapter (once)</span><button class="x" data-close aria-label="Close">✕</button></div>
+      <div class="dialog-head"><span id="guide-title">网卡驱动设置（仅首次）</span><button class="x" data-close aria-label="关闭">✕</button></div>
       <div class="dialog-body guide">
-        <p>A browser can only use a USB device that has Microsoft's generic <b>WinUSB</b> driver. Windows gives the
-          adapter its Wi-Fi driver, so swap it once with <b>Zadig</b>:</p>
+        <p>浏览器只能使用装有微软通用 <b>WinUSB</b> 驱动的 USB 设备。Windows 会给网卡装上 Wi-Fi 驱动，因此需要先用 <b>Zadig</b> 替换一次：</p>
         <ol>
-          <li>Plug in the adapter and download <a href="https://zadig.akeo.ie/" target="_blank" rel="noopener">Zadig</a>.</li>
-          <li>Run it and turn on <b>Options → List All Devices</b>.</li>
-          <li>Pick the adapter from the list (the T4U v3 shows as <b>802.11ac NIC</b>). Check that the USB ID reads
-            <b>2357 0115</b> (T4U v3), <b>2357 012D</b> (T3U) or <b>2357 0138</b> (T3U Plus).</li>
-          <li>Choose <b>WinUSB</b> as the target driver and click <b>Replace Driver</b> (or Install Driver).</li>
-          <li>Close other programs that use the adapter, then come back here and click <b>Connect</b>.</li>
+          <li>插上网卡，下载 <a href="https://zadig.akeo.ie/" target="_blank" rel="noopener">Zadig</a>。</li>
+          <li>运行后开启 <b>Options → List All Devices</b>（选项 → 列出所有设备）。</li>
+          <li>在列表中选中网卡（T4U v3 显示为 <b>802.11ac NIC</b>）。确认 USB ID 为
+            <b>2357 0115</b>（T4U v3）、<b>2357 012D</b>（T3U）或 <b>2357 0138</b>（T3U Plus）。</li>
+          <li>目标驱动选择 <b>WinUSB</b>，点击 <b>Replace Driver</b>（替换驱动）或 Install Driver（安装驱动）。</li>
+          <li>关闭其他正在使用该网卡的程序，再回到本页面点击“连接”。</li>
         </ol>
-        <p class="small dim">After this the adapter no longer works as a normal Wi-Fi adapter on this PC. To undo it, open
-          Device Manager, uninstall the device (with its driver) and replug it. OpenIPC's
-          <a href="https://docs.openipc.org/use-cases/fpv/net-cards/rtl8812au/" target="_blank" rel="noopener">adapter notes</a>
-          show the same Zadig steps for other Realtek adapters.</p>
+        <p class="small dim">完成后，该网卡在这台电脑上将不再作为普通 Wi-Fi 网卡使用。如需还原，打开设备管理器，卸载该设备及其驱动后重新插拔即可。OpenIPC 的
+          <a href="https://docs.openipc.org/use-cases/fpv/net-cards/rtl8812au/" target="_blank" rel="noopener">网卡说明</a>
+          也给出了其他 Realtek 网卡相同的 Zadig 操作步骤。</p>
         <h3>Linux</h3>
-        <p class="small">Keep the kernel driver off the card and let your user open it:
-          <code>sudo modprobe -r rtw88_8822bu</code> (or blacklist <code>rtw88_8822bu</code>), and a udev rule such as
-          <code>SUBSYSTEM=="usb", ATTR{idVendor}=="2357", ATTR{idProduct}=="0115|012d|0138", MODE="0666"</code>.</p>
+        <p class="small">屏蔽内核对该网卡的驱动占用，并允许当前用户访问：
+          <code>sudo modprobe -r rtw88_8822bu</code>（或把 <code>rtw88_8822bu</code> 加入黑名单），并配置类似的 udev 规则：
+          <code>SUBSYSTEM=="usb", ATTR{idVendor}=="2357", ATTR{idProduct}=="0115|012d|0138", MODE="0666"</code>。</p>
         <h3>macOS</h3>
-        <p class="small">Nothing to set up.</p>
+        <p class="small">无需任何设置。</p>
       </div>
     </div>
   </div>

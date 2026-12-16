@@ -11,3 +11,11 @@ local.properties
 logs/
 rec/
 docs/superpowers/
+
+# macOS Finder noise
+.DS_Store
+
+# Electron desktop shell (node_modules / packaged output)
+desktop/electron/node_modules/
+desktop/electron/dist/
+desktop/electron/renderer/

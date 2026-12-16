@@ -139,6 +139,64 @@ void run(const std::string &line) {
       in >> mhz;
       g_radio->watch(mhz * 1e6);
       reply(op, true, "watching");
+    } else if (op == "picture") {
+      // comb smooth strips  (0/1 each): PictureOpts handed to the decoder
+      int comb = 0, smooth = 0, strips = 0;
+      in >> comb >> smooth >> strips;
+      kp::PictureOpts p;
+      p.comb = comb != 0;
+      p.smooth_lines = smooth != 0;
+      p.strips = strips != 0;
+      g_radio->set_picture(p);
+      reply(op, true, "picture");
+    } else if (op == "hdz") {
+      // osd hide  (0/1 each): HDZero OSD overlay and bad-block concealment
+      int osd = 1, hide = 1;
+      in >> osd >> hide;
+      g_radio->set_osd_shown(osd != 0);
+      g_radio->set_hdz_hide(hide != 0);
+      reply(op, true, "hdz");
+    } else if (op == "gain") {
+      // db: <0 = let the radio choose (auto); otherwise fixed dB
+      double db = -1;
+      in >> db;
+      g_radio->set_gain(db);
+      reply(op, true, "gain");
+    } else if (op == "diversity") {
+      // off | combine | best
+      std::string mode;
+      in >> mode;
+      kp::Diversity d = kp::Diversity::Off;
+      if (mode == "combine") d = kp::Diversity::Combine;
+      else if (mode == "best") d = kp::Diversity::Best;
+      g_radio->set_diversity(d);
+      reply(op, true, "diversity");
+    } else if (op == "watchrate") {
+      // rate_sel: 1 = 40 MS/s, 2 = 20 MS/s (set_watch_rate)
+      int rate = 1;
+      in >> rate;
+      g_radio->set_watch_rate(rate);
+      reply(op, true, "watchrate");
+    } else if (op == "offsettune") {
+      // 0/1: hardware centre beside the channel (off the chip's DC point); unavailable at 20 MS/s
+      int on = 1;
+      in >> on;
+      g_radio->set_offset_tuning(on != 0);
+      reply(op, true, "offsettune");
+    } else if (op == "blindrepair") {
+      // 0/1: undo the chip's DC filter's blind spot on the watched stream (blind_spot_repair)
+      int on = 1;
+      in >> on;
+      g_radio->set_blind_spot_repair(on != 0);
+      reply(op, true, "blindrepair");
+    } else if (op == "sweep") {
+      // Sweep the analog FPV span (5.30–6.00 GHz) for the spectrum page; backend sets Mode::Sweep.
+      g_radio->sweep(kp::Sweep::kBandLo, kp::Sweep::kBandHi);
+      reply(op, true, "sweeping");
+    } else if (op == "spectrum") {
+      // Pull the current band picture once (db bins, carriers, recognised signals).
+      to_page("{\"ev\":\"spectrum\",\"json\":" + jstr(g_radio->spectrum_json(kp::Sweep::kBandLo, kp::Sweep::kBandHi)) + "}");
+      reply(op, true, "spectrum");
     } else if (op == "test") {
       int r = 2;
       double secs = 20;

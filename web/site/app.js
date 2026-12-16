@@ -26,6 +26,223 @@ const store = {
   },
 };
 
+// ---- View: layout (aspect / fit / scale / goggles / offsets / brightness) ----
+const view = {
+  aspect: store.get('view.aspect', '4:3'),
+  fit: store.get('view.fit', 'fit'),
+  scale: store.get('view.scale', 1),
+  goggles: store.get('view.goggles', false),
+  eye: store.get('view.eye', 0),
+  eyeX: store.get('view.eyeX', 0),
+  eyeY: store.get('view.eyeY', 0),
+  brightnessSet: store.get('view.brightnessSet', false),
+  brightness: store.get('view.brightness', 1),
+};
+const videoEl = $('video'), stageEl = $('stage');
+function applyView() {
+  stageEl.classList.toggle('goggles', view.goggles);
+  const [aw, ah] = view.aspect.split(':').map(Number);
+  const ar = aw / ah;
+  const vw = view.goggles ? '50vw' : '100vw', vh = '100vh';
+  let w, h;
+  if (view.fit === 'stretch') { w = vw; h = vh; }
+  else if (view.fit === 'crop') { w = vw; h = vh; }
+  else { w = `min(${vw}, calc(${vh} * ${ar}))`; h = `min(${vh}, calc(${vw} / ${ar}))`; }
+  videoEl.style.width = w; videoEl.style.height = h;
+  videoEl.style.objectFit = view.fit === 'crop' ? 'cover' : view.fit === 'stretch' ? 'fill' : 'contain';
+  const s = view.scale;
+  // Android Goggles: eyeShift 瞳距(±0.08 宽), offsetX 左右(±0.1 宽), offsetY 上下(±0.2 高)
+  const tx = view.goggles ? `${view.eye * 50 + view.eyeX * 100}%` : '-50%';
+  const ty = view.goggles ? `${view.eyeY * 100}%` : '-50%';
+  videoEl.style.transform = `translate(${tx}, ${ty}) scale(${s})`;
+  if (view.goggles) videoEl.style.left = '25%';
+  else videoEl.style.left = '50%';
+  // brightness: Web 端只能调画面亮度（不能覆写系统屏显亮度）；自动 = 不做滤镜
+  const b = view.brightnessSet ? view.brightness : 1;
+  videoEl.style.filter = `brightness(${b})`;
+}
+function segBind(id, key, opts) {
+  const el = $(id);
+  el.querySelectorAll('button').forEach((b) => {
+    b.classList.toggle('on', b.dataset.v === view[key]);
+    b.onclick = () => { view[key] = b.dataset.v; store.set(`view.${key}`, view[key]);
+      el.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); applyView(); };
+  });
+}
+segBind('view-aspect', 'aspect');
+segBind('view-fit', 'fit');
+$('view-scale').oninput = (e) => {
+  view.scale = Number(e.target.value); store.set('view.scale', view.scale);
+  $('view-scale-val').textContent = `${view.scale.toFixed(2)}×`; applyView();
+};
+// 眼镜三行：瞳距 / 水平偏移 / 垂直偏移，随双目开关显隐
+function syncEyeRows() {
+  const on = view.goggles;
+  $('eye-spacing-row').hidden = !on;
+  $('eye-x-row').hidden = !on;
+  $('eye-y-row').hidden = !on;
+}
+$('view-goggles').onchange = (e) => {
+  view.goggles = e.target.checked; store.set('view.goggles', view.goggles);
+  syncEyeRows(); applyView();
+};
+$('view-eye').oninput = (e) => {
+  view.eye = Number(e.target.value); store.set('view.eye', view.eye);
+  $('view-eye-val').textContent = view.eye.toFixed(2); applyView();
+};
+$('view-eye-x').oninput = (e) => {
+  view.eyeX = Number(e.target.value); store.set('view.eyeX', view.eyeX);
+  $('view-eye-x-val').textContent = view.eyeX.toFixed(2); applyView();
+};
+$('view-eye-y').oninput = (e) => {
+  view.eyeY = Number(e.target.value); store.set('view.eyeY', view.eyeY);
+  $('view-eye-y-val').textContent = view.eyeY.toFixed(2); applyView();
+};
+// 亮度：自动 / 手动，手动才显示滑杆
+function syncBrightnessRow() {
+  $('brightness-row').hidden = !view.brightnessSet;
+}
+document.querySelectorAll('#view-brightness-mode button').forEach((b) => {
+  b.classList.toggle('on', (b.dataset.v === 'set') === view.brightnessSet);
+  b.onclick = () => {
+    view.brightnessSet = b.dataset.v === 'set';
+    store.set('view.brightnessSet', view.brightnessSet);
+    document.querySelectorAll('#view-brightness-mode button').forEach((x) => x.classList.toggle('on', x === b));
+    syncBrightnessRow(); applyView();
+  };
+});
+$('view-brightness').oninput = (e) => {
+  view.brightness = Number(e.target.value); store.set('view.brightness', view.brightness);
+  $('view-brightness-val').textContent = `${Math.round(view.brightness * 100)}%`; applyView();
+};
+// restore stored controls
+$('view-scale').value = view.scale; $('view-scale-val').textContent = `${view.scale.toFixed(2)}×`;
+$('view-goggles').checked = view.goggles; syncEyeRows();
+$('view-eye').value = view.eye; $('view-eye-val').textContent = view.eye.toFixed(2);
+$('view-eye-x').value = view.eyeX; $('view-eye-x-val').textContent = view.eyeX.toFixed(2);
+$('view-eye-y').value = view.eyeY; $('view-eye-y-val').textContent = view.eyeY.toFixed(2);
+$('view-brightness').value = view.brightness; $('view-brightness-val').textContent = `${Math.round(view.brightness * 100)}%`;
+syncBrightnessRow();
+applyView();
+
+// ---- Picture: comb / smooth / strips + HDZero OSD / bad-block concealment ----
+const pic = {
+  comb: store.get('pic.comb', true),
+  smooth: store.get('pic.smooth', true),
+  strips: store.get('pic.strips', false),
+  hdzOsd: store.get('pic.hdzOsd', true),
+  hdzHide: store.get('pic.hdzHide', true),
+};
+function pushPicture() {
+  if (preview) return;
+  cmd(`picture ${pic.comb ? 1 : 0} ${pic.smooth ? 1 : 0} ${pic.strips ? 1 : 0}`);
+  cmd(`hdz ${pic.hdzOsd ? 1 : 0} ${pic.hdzHide ? 1 : 0}`);
+}
+function picBind(id, key) {
+  const el = $(id);
+  el.checked = pic[key];
+  el.onchange = () => { pic[key] = el.checked; store.set(`pic.${key}`, pic[key]); pushPicture(); };
+}
+picBind('pic-comb', 'comb');
+picBind('pic-smooth', 'smooth');
+picBind('pic-strips', 'strips');
+picBind('pic-hdz-osd', 'hdzOsd');
+picBind('pic-hdz-hide', 'hdzHide');
+
+// ---- preview tile (docked in the rail) + status line (Android-style) ----
+const prevCtx = $('preview').getContext('2d');
+function paintPreview() {
+  if ($('settings').hidden) return;
+  if (pendingFrame || videoEl.width > 1) {
+    prevCtx.drawImage(videoEl, 0, 0, $('preview').width, $('preview').height);
+  }
+}
+function renderStatusLine(s) {
+  const line = $('status-line');
+  const dot = $('status-dot'), title = $('status-title'), detail = $('status-detail');
+  if ($('settings').hidden) { line.hidden = true; return; }
+  line.hidden = false;
+  const mode = s?.mode || (preview ? 'preview' : 'idle');
+  const watching = mode === 'watch';
+  dot.className = 'dot' + (s?.rx_state === 'error' ? ' err' : watching || mode === 'scan' || mode === 'sweep' ? ' on' : '');
+  title.textContent = watching ? `${$('osd-ch').textContent} · ${$('osd-mhz').textContent}` : (preview ? '预览模式' : 'fpvDROID');
+  const parts = [];
+  if (watching) {
+    if (s?.video?.std) parts.push(s.video.std);
+    if (s?.snr_db != null) parts.push(`${Math.round(s.snr_db)} dB`);
+    if (s?.video?.fps) parts.push(`${Math.round(s.video.fps)} fps`);
+    if (latencyMs != null) parts.push(`${Math.round(latencyMs)} ms`);
+  }
+  if (mode === 'scan') parts.push('扫描中');
+  if (mode === 'sweep') parts.push('扫频中');
+  detail.textContent = parts.join('  · ');
+}
+
+// ---- DVR: record the current canvas to a WebM download ----
+let dvrRecorder = null, dvrChunks = [], dvrStartedAt = 0, dvrTimer = null;
+// 码率档位（bps），对齐 Android DvrFormat 省流/均衡/高清三档；Web 端走浏览器 VP8/VP9，无硬件编码选型
+const DVR_BITRATE = { low: 4_000_000, balanced: 8_000_000, best: 14_000_000 };
+const dvr = {
+  auto: store.get('dvr.auto', false),
+  quality: store.get('dvr.quality', 'balanced'),
+};
+function dvrTick() {
+  const s = Math.floor((performance.now() - dvrStartedAt) / 1000);
+  $('dvr-time').textContent = `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+}
+function dvrStart() {
+  if (preview) { $('dvr-state').textContent = '预览态不可录制'; return; }
+  const stream = videoEl.captureStream(30);
+  const mime = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'].find((m) => MediaRecorder.isTypeSupported(m));
+  if (!mime) { $('dvr-state').textContent = '浏览器不支持录制'; return; }
+  dvrChunks = [];
+  dvrRecorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: DVR_BITRATE[dvr.quality] || DVR_BITRATE.balanced });
+  dvrRecorder.ondataavailable = (e) => { if (e.data.size) dvrChunks.push(e.data); };
+  dvrRecorder.onstop = () => {
+    const blob = new Blob(dvrChunks, { type: 'video/webm' });
+    const a = document.createElement('a');
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+    a.href = URL.createObjectURL(blob);
+    a.download = `${stamp}.webm`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  };
+  dvrRecorder.start(250);
+  dvrStartedAt = performance.now();
+  dvrTimer = setInterval(dvrTick, 500);
+  $('dvr-state').textContent = '录制中';
+  $('dvr-toggle').textContent = '停止录制';
+}
+function dvrStop() {
+  if (dvrRecorder && dvrRecorder.state !== 'inactive') dvrRecorder.stop();
+  dvrRecorder = null;
+  clearInterval(dvrTimer);
+  $('dvr-state').textContent = '已保存下载';
+  $('dvr-toggle').textContent = '开始录制';
+}
+// 自动录像：画面锁定起录；丢帧/失锁后停存（对齐 Android autoRecord 的锁定起录、淡出停存）
+function dvrAutoOnStatus(s) {
+  if (!dvr.auto || preview) return;
+  const locked = s?.video?.locked && s.mode === 'watch';
+  if (locked && !dvrRecorder) dvrStart();
+  else if (!locked && dvrRecorder) dvrStop();
+}
+$('dvr-toggle').onclick = () => (dvrRecorder ? dvrStop() : dvrStart());
+$('dvr-auto').onchange = () => {
+  dvr.auto = $('dvr-auto').checked;
+  store.set('dvr.auto', dvr.auto);
+  if (!dvr.auto && dvrRecorder) dvrStop();   // 关闭自动后不强制手动停录，仅清自动联动
+};
+document.querySelectorAll('#dvr-quality button').forEach((b) => {
+  b.classList.toggle('on', b.dataset.v === dvr.quality);
+  b.onclick = () => {
+    dvr.quality = b.dataset.v;
+    store.set('dvr.quality', dvr.quality);
+    document.querySelectorAll('#dvr-quality button').forEach((x) => x.classList.toggle('on', x === b));
+  };
+});
+$('dvr-auto').checked = dvr.auto;
+
 // ---- standard analog channels (native/dsp/spectrum.cpp fpv_channels / nearest_channel) ----
 const CHANNELS = {
   A: [5865, 5845, 5825, 5805, 5785, 5765, 5745, 5725], B: [5733, 5752, 5771, 5790, 5809, 5828, 5847, 5866],
@@ -45,10 +262,30 @@ function channelName(mhz) {
 }
 
 // ---- the worker ----
-const worker = new Worker('./worker.js', { type: 'module' });
+let worker = null;
 let moduleReady = false;
 const waiting = new Map(); // command name -> resolve(reply)
+function ensureWorker() {
+  if (worker) return;
+  worker = new Worker('./worker.js', { type: 'module' });
+  worker.onmessage = ({ data: m }) => {
+    if (m.t === 'frame') onFrame(m);
+    else if (m.t === 'ev') {
+      const e = JSON.parse(m.json);
+      if (e.ev === 'status') onStatus(e);
+      else if (e.ev === 'spectrum') onSpectrum(JSON.parse(e.json));
+      else if (e.ev === 'reply') {
+        log(`< ${e.cmd}: ${e.text}`);
+        waiting.get(e.cmd)?.(e);
+        waiting.delete(e.cmd);
+      }
+    } else if (m.t === 'log') log(m.text);
+    else if (m.t === 'ready') moduleReady = true;
+    else if (m.t === 'fatal') fail(`接收器无法在当前浏览器中启动（${m.msg}）。`);
+  };
+}
 function cmd(text) {
+  ensureWorker();
   const op = text.split(' ')[0];
   log(`> ${text}`);
   return new Promise((resolve) => {
@@ -56,23 +293,9 @@ function cmd(text) {
     worker.postMessage({ t: 'cmd', text });
   });
 }
-worker.onmessage = ({ data: m }) => {
-  if (m.t === 'frame') onFrame(m);
-  else if (m.t === 'ev') {
-    const e = JSON.parse(m.json);
-    if (e.ev === 'status') onStatus(e);
-    else if (e.ev === 'reply') {
-      log(`< ${e.cmd}: ${e.text}`);
-      waiting.get(e.cmd)?.(e);
-      waiting.delete(e.cmd);
-    }
-  } else if (m.t === 'log') log(m.text);
-  else if (m.t === 'ready') moduleReady = true;
-  else if (m.t === 'fatal') fail(`The receiver could not start in this browser (${m.msg}).`);
-};
 async function untilReady() {
   for (let i = 0; i < 300 && !moduleReady; i++) await sleep(100);
-  if (!moduleReady) throw new Error('the receiver did not start');
+  if (!moduleReady) throw new Error('接收器未能启动');
 }
 
 // ---- video ----
@@ -93,11 +316,12 @@ function paint() {
       canvas.height = m.h;
     }
     ctx.putImageData(new ImageData(new Uint8ClampedArray(m.buf), m.w, m.h), 0, 0);
+    paintPreview();
     latencies.push(now() - m.ts);
     lastFrameAt = performance.now();
     painted++;
   } finally {
-    worker.postMessage({ t: 'ack' });
+    worker?.postMessage({ t: 'ack' });
   }
 }
 // a frozen last frame must never pass for live video
@@ -105,14 +329,16 @@ setInterval(() => {
   const stale = phase === 'watching' && performance.now() - lastFrameAt > 500;
   stage.classList.toggle('stale', stale);
   $('nopic').hidden = !stale;
-  if (stale) $('nopic').textContent = last?.mode === 'scan' ? 'Scanning…' : 'No picture';
+  if (stale) $('nopic').textContent = last?.mode === 'scan' ? '正在扫描…' : '无画面';
 }, 100);
 
-// ---- phases: start card -> connecting -> scanning -> watching ----
+// ---- phases: start card -> connecting -> scanning -> watching; preview = browse UI without hardware ----
 let phase = 'start';
 let switching = false; // the USB 3 switch: the adapter disconnects on purpose
 let scanFrom = null;   // 'card' | 'settings' while a scan runs
 let last = null;       // the latest status
+let preview = false;   // true: entered the UI without a receiver, no WASM/USB commands
+let band = 'R';        // selected channel band for the Channel list
 function setPhase(p) {
   phase = p;
   const watching = p === 'watching';
@@ -122,11 +348,19 @@ function setPhase(p) {
   showOsd(watching && !store.get('osdHidden', false));
   if (!watching) $('osd-show').hidden = true;
 }
-function card(text, { busy = false, connect = false, rescan = false, help = connect } = {}) {
+// Demo channels shown in the settings list while browsing without an adapter.
+const DEMO_PILOTS = [
+  { mhz: 5865, name: 'A1', std: 'NTSC', snr: 28 },
+  { mhz: 5769, name: 'R4', std: 'NTSC', snr: 22 },
+  { mhz: 5806, name: 'R5', std: 'PAL', snr: 16 },
+  { mhz: 5733, name: 'B1', std: 'NTSC', snr: 11 },
+];
+function card(text, { busy = false, connect = false, rescan = false, help = connect, browse = false } = {}) {
   setPhase(phase === 'watching' ? 'start' : phase);
   $('card').hidden = false;
   $('card-text').textContent = text;
   $('connect').hidden = !connect;
+  $('browse').hidden = !browse;
   $('rescan').hidden = !rescan;
   $('card-help').hidden = !help;
   $('card-progress').hidden = !busy;
@@ -138,9 +372,11 @@ function progress(el, frac, text) {
 }
 function fail(text, { guide = false } = {}) {
   phase = 'start';
+  preview = false;
+  dvrStop();
   setPhase('start');
-  card(text, { connect: !!navigator.usb, help: true });
-  if (guide) $('guide-link').textContent = 'Set up the driver (Windows)';
+  card(text, { connect: !!navigator.usb, browse: true, help: true });
+  if (guide) $('guide-link').textContent = '驱动设置（Windows）';
 }
 
 async function pairedAdapters() {
@@ -161,6 +397,8 @@ function waitForAdapter(ms) {
 }
 
 async function connect(fromClick) {
+  if (preview) return; // browsing UI without hardware; leave preview first to connect
+  ensureWorker();
   try {
     if (!(await pairedAdapters()).length) {
       if (!fromClick) return;
@@ -169,54 +407,55 @@ async function connect(fromClick) {
       } catch (e) {
         if (e.name === 'NotFoundError') {
           phase = 'start';
-          return card('No adapter chosen. Plug in the adapter and click Connect.', { connect: true });
+          return card('未选择网卡。请插上网卡后点击“连接”。', { connect: true });
         }
         throw e;
       }
     }
     phase = 'connecting';
-    card('Starting the receiver…', { busy: true });
+    card('正在启动接收器…', { busy: true });
     progress($('card-progress'), 0.1, '');
     await untilReady();
     switching = true;
     const sw = await cmd('usb3');
     if (sw.text.startsWith('Requested')) {
-      card('Switching the adapter to USB 3…', { busy: true });
+      card('正在将网卡切换到 USB 3…', { busy: true });
       progress($('card-progress'), 0.25, '');
       const back = await waitForAdapter(8000);
       if (!back || !(await pairedAdapters()).length) {
         switching = false;
         phase = 'start';
-        return card('The adapter restarted in USB 3 mode. Click Connect and choose it again.', { connect: true });
+        return card('网卡已以 USB 3 模式重启。请点击“连接”并再次选择它。', { connect: true });
       }
       await sleep(300);
     }
     switching = false;
-    card('Starting the radio…', { busy: true });
+    card('正在启动无线电…', { busy: true });
     progress($('card-progress'), 0.45, '');
     const op = await cmd('open');
     if (!op.ok) {
       const access = /access|claim|busy|LIBUSB_ERROR|permission|denied/i.test(op.text);
       return fail(access
-        ? 'Could not open the adapter. Close other programs or tabs using it. On Windows, set up the driver first.'
-        : `Could not start the adapter: ${op.text}`, { guide: access });
+        ? '无法打开网卡。请关闭其他正在使用它的程序或标签页；Windows 下请先完成驱动设置。'
+        : `无法启动网卡：${op.text}`, { guide: access });
     }
     if (op.text === 'USB 2') {
       await cmd('close');
-      return fail('The adapter is running at USB 2, which is too slow. Unplug it and plug it into a USB 3 port (usually blue).');
+      return fail('网卡运行在 USB 2 模式，速率过低。请拔出后插到 USB 3 接口（通常为蓝色）。');
     }
     startScan('card', store.get('lastMhz', 0));
   } catch (e) {
     switching = false;
-    fail(`Could not connect: ${e.message ?? e}`);
+    fail(`连接失败：${e.message ?? e}`);
   }
 }
 
 function startScan(from, preferMhz = 0) {
+  if (preview) return; // demo list: scan needs the adapter
   scanFrom = from;
   if (from === 'card') {
     phase = 'scanning';
-    card('Scanning for video…', { busy: true });
+    card('正在扫描图传信号…', { busy: true });
   }
   $('scan').disabled = true;
   cmd(preferMhz ? `scan ${preferMhz}` : 'scan');
@@ -237,8 +476,8 @@ function onStatus(e) {
   if (phase === 'start' || phase === 'connecting') return (prevMode = s.mode);
   if (s.rx_state === 'lost' || s.rx_state === 'error') {
     cmd('close');
-    return fail(s.rx_state === 'lost' ? 'The adapter was unplugged. Plug it back in and click Connect.'
-      : `The adapter stopped: ${s.rx_error}. Click Connect to start again.`);
+    return fail(s.rx_state === 'lost' ? '网卡已拔出。请重新插好后点击“连接”。'
+      : `网卡已停止：${s.rx_error}。点击“连接”重新启动。`);
   }
   if (s.mode === 'scan') {
     const frac = s.scan_steps ? s.scan_step / s.scan_steps : 0;
@@ -249,10 +488,10 @@ function onStatus(e) {
     $('scan').disabled = false;
     $('scan-progress').hidden = true;
     $('pilots-note').textContent = s.pilots.length
-      ? `Found ${s.pilots.length} · just now. Click one to watch it.`
-      : 'No analog video found. Check that the VTX is on, then scan again.';
+      ? `发现 ${s.pilots.length} 个信号（刚扫描）。点击其中一个即可观看。`
+      : '未发现模拟图传。请确认 VTX 已开机后重新扫描。';
     if (s.mode !== 'watch' && phase !== 'watching')
-      card('No analog video found. Check that the VTX is on, then scan again.', { rescan: true });
+      card('未发现模拟图传。请确认 VTX 已开机后重新扫描。', { rescan: true });
     scanFrom = null;
   }
   if (s.mode === 'watch') {
@@ -274,41 +513,399 @@ function onStatus(e) {
     $('osd-lat').textContent = latencyMs == null ? '– ms' : `${Math.round(latencyMs)} ms`;
   }
   renderPilots(s);
+  renderSignal(s);
+  renderStatusLine(s);
+  dvrAutoOnStatus(s);
+  stopSpectrumOnModeChange();
+  prevCtx && paintPreview();
   prevMode = s.mode;
 }
 
 // ---- settings: Channels ----
+const BAND_LABELS = { A: 'A 组', B: 'B 组', E: 'E 组', F: 'F 组', R: 'Raceband', L: 'Lowband' };
+function renderBands() {
+  const el = $('band-picker');
+  const rows = Object.keys(CHANNELS).map((b) =>
+    `<button data-band="${b}" class="${b === band ? 'on' : ''}" role="tab" aria-selected="${b === band}">${BAND_LABELS[b]}</button>`);
+  if (el.dataset.html !== rows.join('')) {
+    el.innerHTML = rows.join('');
+    el.dataset.html = el.innerHTML;
+  }
+}
+function channelsInBand(b) {
+  return CHANNELS[b].map((mhz, i) => ({ mhz, name: b + (i + 1) }));
+}
 function renderPilots(s) {
   if ($('settings').hidden) return;
   const list = $('pilots');
-  const rows = s.pilots.map((p) => {
+  const bandF = CHANNELS[band];
+  // Real pilots first, filtered to the selected band; when idle/preview, list the band's channels.
+  const real = (s.pilots || []).filter((p) => bandF.some((f) => Math.abs(p.mhz - f) < 2));
+  const base = real.length ? real : channelsInBand(band);
+  const rows = base.map((p) => {
     const on = s.mode === 'watch' && Math.abs(p.mhz * 1e6 - s.watch_hz) < 2e6;
     const name = p.name || channelName(p.mhz);
+    const snr = p.snr == null ? '–' : `${Math.round(p.snr)} dB`;
+    const std = p.std ? ` · ${p.std}` : '';
     return `<div class="row${on ? ' on' : ''}" data-mhz="${p.mhz}"><b>${name}</b>` +
-      `<span>${Math.round(p.mhz)} MHz <span class="dim">· ${p.std}</span></span>` +
-      `<span><span class="dim">SNR</span> ${Math.round(p.snr)} dB</span><span class="tag">${on ? 'Watching' : ''}</span></div>`;
+      `<span>${Math.round(p.mhz)} MHz<span class="dim">${std}</span></span>` +
+      `<span><span class="dim">信噪比</span> ${snr}</span><span class="tag">${on ? '观看中' : ''}</span></div>`;
   }).join('');
   if (list.dataset.html !== rows) {
     list.innerHTML = rows;
     list.dataset.html = rows;
   }
 }
+// ---- settings: Signal ----
+const sig = {
+  rate: store.get('sig.rate', '40'),          // 40 | 20 MS/s
+  offsetTune: store.get('sig.offsetTune', true),
+  blindRepair: store.get('sig.blindRepair', true),
+  gainAuto: store.get('sig.gainAuto', true),
+  gainDb: store.get('sig.gainDb', 18),
+  diversity: store.get('sig.diversity', 'off'),
+};
+function pushSignal() {
+  if (preview) return;
+  cmd(`watchrate ${sig.rate === '20' ? 2 : 1}`);
+  cmd(`offsettune ${sig.offsetTune ? 1 : 0}`);
+  cmd(`blindrepair ${sig.blindRepair ? 1 : 0}`);
+  cmd(`gain ${sig.gainAuto ? -1 : sig.gainDb}`);
+  cmd(`diversity ${sig.diversity}`);
+}
+// 20 MS/s 时偏移调谐不可用（流太窄，radio 保持居中），对应 Android offsetRow.setAvailable(rate40)
+function syncOffsetRow() {
+  const off = sig.rate === '20';
+  $('offset-row').classList.toggle('disabled', off);
+  $('sig-offset').disabled = off;
+}
+function fmtMsps(v) { return v == null ? '–' : `${Number(v).toFixed(0)} MS/s`; }
+function renderSignal(s) {
+  if ($('settings').hidden) return;
+  const ant = s.antennas || {};
+  const set = (id, text, cls) => { const el = $(id); if (el) { el.textContent = text; if (cls !== undefined) el.className = cls; } };
+  set('sig-msps', s.watch_msps ? `${Number(s.watch_msps).toFixed(0)} MS/s` : (s.fs ? `${Number(s.fs / 1e6).toFixed(0)} MS/s` : '–'));
+  set('sig-gain', s.gain_db == null ? '–' : `${Math.round(s.gain_db)} dB${s.gain_auto ? '（自动）' : '（手动）'}`);
+  set('sig-diversity', ant.diversity ? ({ off: '关闭', combine: '合并', best: '最佳' }[ant.diversity] || ant.diversity) : '–');
+  set('sig-snr-a', ant.snr_a == null ? '–' : `${Math.round(ant.snr_a)} dB`);
+  set('sig-snr-b', ant.snr_b == null ? '–' : `${Math.round(ant.snr_b)} dB`);
+  set('sig-dsp', s.dsp_load == null ? '–' : `${Math.round(Number(s.dsp_load) * 100)}%`);
+  set('sig-decode', s.decode_load == null ? '–' : `${Math.round(Number(s.decode_load) * 100)}%`);
+  set('sig-dropped', s.dropped == null ? '–' : `${s.dropped}（解码丢帧 ${s.decode_dropped ?? 0}）`);
+  set('sig-restarts', s.restarts == null ? '–' : `${s.restarts}`);
+  const state = s.rx_state || s.mode || '–';
+  const stateText = { lost: '已拔出', error: '错误', idle: '空闲', scan: '扫描中', watch: '观看中', test: '测试中', sweep: '扫频中' }[state] || state;
+  set('sig-state', s.fallback ? `${stateText}（已降级 20 MS/s）` : stateText);
+  // reflect live values into the controls without fighting the user's drag
+  document.querySelectorAll('#sig-rate button').forEach((b) => b.classList.toggle('on', b.dataset.v === sig.rate));
+  syncOffsetRow();
+  $('sig-offset').checked = sig.offsetTune;
+  $('sig-blind').checked = sig.blindRepair;
+  $('sig-gain-auto').checked = sig.gainAuto;
+  $('gain-row').hidden = sig.gainAuto;
+  $('sig-gain').value = sig.gainDb;
+  $('sig-gain-val').textContent = sig.gainDb;
+  document.querySelectorAll('#sig-diversity button').forEach((b) => b.classList.toggle('on', b.dataset.v === sig.diversity));
+}
+$('sig-rate').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-v]');
+  if (!b) return;
+  sig.rate = b.dataset.v;
+  store.set('sig.rate', sig.rate);
+  document.querySelectorAll('#sig-rate button').forEach((x) => x.classList.toggle('on', x === b));
+  syncOffsetRow();
+  pushSignal();
+});
+$('sig-offset').onchange = () => {
+  sig.offsetTune = $('sig-offset').checked;
+  store.set('sig.offsetTune', sig.offsetTune);
+  pushSignal();
+};
+$('sig-blind').onchange = () => {
+  sig.blindRepair = $('sig-blind').checked;
+  store.set('sig.blindRepair', sig.blindRepair);
+  pushSignal();
+};
+$('sig-gain-auto').onchange = () => {
+  sig.gainAuto = $('sig-gain-auto').checked;
+  store.set('sig.gainAuto', sig.gainAuto);
+  $('gain-row').hidden = sig.gainAuto;
+  pushSignal();
+};
+$('sig-gain').oninput = (e) => {
+  sig.gainDb = Number(e.target.value);
+  store.set('sig.gainDb', sig.gainDb);
+  $('sig-gain-val').textContent = sig.gainDb;
+};
+$('sig-gain').onchange = () => pushSignal();
+$('sig-diversity').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-v]');
+  if (!b) return;
+  sig.diversity = b.dataset.v;
+  store.set('sig.diversity', sig.diversity);
+  document.querySelectorAll('#sig-diversity button').forEach((x) => x.classList.toggle('on', x === b));
+  pushSignal();
+});
+$('band-picker').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-band]');
+  if (!b) return;
+  band = b.dataset.band;
+  renderBands();
+  renderPilots(last || {});
+});
 $('pilots').addEventListener('click', (e) => {
   const row = e.target.closest('.row');
-  if (row) cmd(`watch ${row.dataset.mhz}`);
+  if (!row) return;
+  if (preview) return; // demo list: no hardware to retune
+  cmd(`watch ${row.dataset.mhz}`);
 });
-$('scan').onclick = () => startScan('settings');
+$('scan').onclick = () => {
+  if (preview) return; // demo list: scan needs the adapter
+  startScan('settings');
+};
 $('rescan').onclick = () => startScan('card');
 $('connect').onclick = () => connect(true);
+
+// Browse the UI without an adapter: show the watching screen and settings demo list.
+function browsePreview() {
+  preview = true;
+  setPhase('watching');
+  $('osd-ch').textContent = 'R4';
+  $('osd-mhz').textContent = '5769 MHz';
+  $('osd-snr').textContent = '–';
+  $('osd-snr').className = '';
+  $('osd-lat').textContent = '– ms';
+  last = { pilots: DEMO_PILOTS, mode: 'watch', watch_hz: 5769e6, watch_msps: 20, gain_db: 18, gain_auto: true,
+    antennas: { diversity: 'combine', snr_a: 22, snr_b: 19 }, dsp_load: 0.31, decode_load: 0.18,
+    dropped: 0, decode_dropped: 0, restarts: 0, rx_state: 'watch' };
+  // Demo spectrum: a few level bins across the band and two recognised spans, for browsing the UI.
+  spectrumData = demoSpectrum();  renderPilots(last);
+  renderSignal(last);
+}
+$('browse').onclick = browsePreview;
+
+// ---- settings: Spectrum ----
+const SPEC_LO = 5300, SPEC_HI = 6000; // MHz, Sweep::kBandLo..kBandHi
+const SPEC_KIND_COLOR = { hdzero: 'rgb(61,220,180)', hdzero_narrow: 'rgb(120,235,200)', dji: 'rgb(255,112,112)', digital: 'rgb(200,150,255)', wifi: 'rgb(150,160,255)' };
+
+// 信道刻度方案（对齐 Android Plans.kt / Channels）：模拟六组 + DJI 三型号 + HDZero 两组。
+// HDZero Raceband = R 组 + E1/F1/F2/F4；Lowband = L 组。
+const SPEC_DJI = [
+  { title: 'V1/V2', markers: [['CH1', 5660], ['CH2', 5695], ['CH3', 5735], ['CH4', 5770], ['CH5', 5805], ['CH6', 5878], ['CH7', 5914], ['CH8', 5839], ['CH1 50M', 5695, 1], ['CH2 50M', 5770, 1], ['CH3 50M', 5878, 1], ['CH8 50M', 5839, 1]] },
+  { title: 'O3', markers: [['CH1', 5768.5], ['CH2', 5804.5], ['CH3', 5839.5], ['40M', 5794.5, 1]] },
+  { title: 'O4', markers: [['CH1', 5768.5], ['CH2', 5789.5], ['CH3', 5814.5], ['40/60M', 5794.5, 1]] },
+];
+const SPEC_HDZ = {
+  // R 组本身是 [name, mhz] 形式；额外的 E1/F1/F2/F4 按 [name, mhz] 补齐后再统一映射成 [name, mhz]
+  R: CHANNELS.R.map((mhz, i) => [`R${i + 1}`, mhz])
+    .concat([['E1', CHANNELS.E[0]], ['F1', CHANNELS.F[0]], ['F2', CHANNELS.F[1]], ['F4', CHANNELS.F[3]]]),
+  L: CHANNELS.L.map((f, i) => [`L${i + 1}`, f]),
+};
+const spec = {
+  system: store.get('spec.system', 'analog'),   // analog | dji | hdzero
+  djiModel: store.get('spec.djiModel', 0),
+  band: store.get('spec.band', 'R'),
+};
+// 当前方案的刻度：{ name, mhz, wide }[]；频段方案随系统/频段变化
+function specMarkers() {
+  if (spec.system === 'dji') return SPEC_DJI[spec.djiModel].markers.map(([name, mhz, wide]) => ({ name, mhz, wide: !!wide }));
+  if (spec.system === 'hdzero') return SPEC_HDZ[spec.band] || SPEC_HDZ.R;
+  return CHANNELS[spec.band].map((mhz, i) => ({ name: `${spec.band}${i + 1}`, mhz, wide: false }));
+}
+// 各方案扫频频段（Plans.LOW_SPAN / MAIN_SPAN）：Lowband 单独扫低端，其余主段
+function specSpan() {
+  const low = spec.system === 'analog' && spec.band === 'L';
+  return low ? [5340, 5640] : [5635, 5955];
+}
+// 后端正扫频段（与 specSpan 对齐）：后端 sweep 目前扫全段，方案切换时不改变后端扫频范围。
+// 当方案为低端 Lowband 时，刻度与可见窗按低端段绘制；主段方案按主段绘制。
+function demoSpectrum() {
+  const db = [];
+  const [lo, hi] = specSpan();
+  const bin = 0.5;
+  for (let m = lo; m <= hi; m += bin) {
+    let v = 2 + Math.random() * 2;
+    if (Math.abs(m - 5769) < 4) v = 14 + Math.random() * 3;   // R4 analog hump
+    if (Math.abs(m - 5806) < 4) v = 9 + Math.random() * 2;
+    db.push(Math.round(v * 10) / 10);
+  }
+  return { first_mhz: lo, bin_mhz: bin, db,
+    carriers: [{ mhz: 5769, width: 8, snr: 22 }, { mhz: 5806, width: 7, snr: 16 }],
+    signals: [{ lo_mhz: 5865, hi_mhz: 5895, kind: 'hdzero', label: 'HDZero', active: true },
+      { lo_mhz: 5733, hi_mhz: 5752, kind: 'wifi', label: 'Wi-Fi', active: false }] };
+}
+let spectrumData = null;
+let spectrumTimer = null;
+function onSpectrum(d) {
+  spectrumData = d;
+  renderSpectrum();
+}
+function stopSpectrumPoll() {
+  if (spectrumTimer) { clearInterval(spectrumTimer); spectrumTimer = null; }
+}
+function renderSpectrum() {
+  const cv = $('spectrum');
+  if (!cv || !cv.offsetParent) return;
+  const ctx = cv.getContext('2d');
+  const W = cv.width, H = cv.height;
+  ctx.clearRect(0, 0, W, H);
+  const [lo, hi] = specSpan();
+  const x = (mhz) => ((mhz - lo) / (hi - lo)) * W;
+  // vertical gridlines + MHz labels
+  ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+  ctx.fillStyle = 'rgba(255,255,255,0.55)';
+  ctx.font = '10px sans-serif';
+  const step = lo < 5400 ? 60 : 50;
+  for (let m = Math.ceil(lo / step) * step; m <= hi; m += step) {
+    const gx = x(m);
+    ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H - 18); ctx.stroke();
+    ctx.textAlign = 'center'; ctx.fillText(`${m}`, gx, H - 5);
+  }
+  // channel markers for the selected system: tick + label, wide channels drawn wider
+  const markers = specMarkers();
+  const mColor = spec.system === 'dji' ? SPEC_KIND_COLOR.dji : spec.system === 'hdzero' ? SPEC_KIND_COLOR.hdzero : 'rgba(255,255,255,0.85)';
+  ctx.strokeStyle = mColor;
+  ctx.fillStyle = mColor;
+  ctx.lineWidth = 1;
+  for (const mk of markers) {
+    if (mk.mhz < lo || mk.mhz > hi) continue;
+    const gx = x(mk.mhz);
+    ctx.beginPath(); ctx.moveTo(gx, H - 18); ctx.lineTo(gx, H - 10); ctx.stroke();
+    ctx.globalAlpha = mk.wide ? 0.9 : 0.6;
+    ctx.textAlign = 'center';
+    ctx.fillText(mk.name, gx, H - 24);
+    ctx.globalAlpha = 1;
+  }
+  if (!spectrumData) {
+    ctx.fillStyle = 'rgba(255,255,255,0.35)';
+    ctx.textAlign = 'center'; ctx.fillText('扫频后此处显示频谱', W / 2, H / 2);
+    return;
+  }
+  const d = spectrumData;
+  // recognised digital / Wi-Fi spans as colored bands
+  for (const s of (d.signals || [])) {
+    const c = SPEC_KIND_COLOR[s.kind] || '#94a3b8';
+    ctx.fillStyle = c + '33';
+    ctx.fillRect(x(s.lo_mhz), 0, Math.max(2, x(s.hi_mhz) - x(s.lo_mhz)), H - 18);
+    ctx.fillStyle = c;
+    ctx.textAlign = 'left';
+    ctx.fillText(s.label || s.kind, x(s.lo_mhz) + 2, 14);
+  }
+  // level line: db bins over the noise floor, clamp to a 0..20 dB view
+  const db = d.db || [];
+  if (db.length && d.bin_mhz && d.first_mhz != null) {
+    const y = (v) => H - 18 - Math.max(0, Math.min(20, v)) / 20 * (H - 30);
+    ctx.strokeStyle = 'rgb(61,220,180)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    let started = false;
+    db.forEach((v, i) => {
+      if (v == null) return;
+      const px = x(d.first_mhz + i * d.bin_mhz);
+      const py = y(v);
+      if (!started) { ctx.moveTo(px, py); started = true; } else ctx.lineTo(px, py);
+    });
+    ctx.stroke();
+    // carriers: FM video humps as dots
+    ctx.fillStyle = 'rgb(255,182,72)';
+    for (const c of (d.carriers || [])) {
+      ctx.beginPath(); ctx.arc(x(c.mhz), y(c.snr), 3.5, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+}
+function startSpectrumPoll() {
+  stopSpectrumPoll();
+  cmd('spectrum');
+  spectrumTimer = setInterval(() => cmd('spectrum'), 600);
+}
+function stopSpectrumOnModeChange() {
+  if (last && (last.mode === 'watch' || last.mode === 'scan')) stopSpectrumPoll();
+}
+$('sweep').onclick = () => {
+  if (preview) return; // spectrum sweep needs the adapter
+  cmd('sweep');
+  startSpectrumPoll();
+};
+
+// 频谱系统 / 频段方案切换：刷新刻度，DJI 型号选择仅 DJI 系统显示，频段选择仅模拟/HDZero 显示
+const SPEC_BAND_LABELS = { A: 'A 组', B: 'B 组', E: 'E 组', F: 'F 组', R: 'Raceband', L: 'Lowband' };
+function renderSpecBandRow() {
+  const el = $('spec-band-row');
+  const bands = spec.system === 'hdzero' ? ['R', 'L'] : Object.keys(CHANNELS);
+  el.innerHTML = bands.map((b) =>
+    `<button data-band="${b}" class="${b === spec.band ? 'on' : ''}" role="tab" aria-selected="${b === spec.band}">${SPEC_BAND_LABELS[b]}</button>`
+  ).join('');
+}
+function syncSpecControls() {
+  document.querySelectorAll('#spec-system button').forEach((b) => b.classList.toggle('on', b.dataset.v === spec.system));
+  document.querySelectorAll('#spec-dji button').forEach((b) => b.classList.toggle('on', Number(b.dataset.v) === spec.djiModel));
+  $('spec-dji-row').hidden = spec.system !== 'dji';
+  $('spec-band-row').hidden = spec.system === 'dji';
+  renderSpecBandRow();
+}
+$('spec-system').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-v]');
+  if (!b) return;
+  spec.system = b.dataset.v;
+  store.set('spec.system', spec.system);
+  syncSpecControls();
+  renderSpectrum();
+});
+$('spec-dji').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-v]');
+  if (!b) return;
+  spec.djiModel = Number(b.dataset.v);
+  store.set('spec.djiModel', spec.djiModel);
+  syncSpecControls();
+  renderSpectrum();
+});
+$('spec-band-row').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-band]');
+  if (!b) return;
+  spec.band = b.dataset.band;
+  store.set('spec.band', spec.band);
+  syncSpecControls();
+  renderSpectrum();
+});
+syncSpecControls();
+
+// ---- menu: left rail switches the right-hand page (Android-style tabs) ----
+const PAGES = ['channel', 'spectrum', 'view', 'picture', 'signal', 'dvr'];
+let activePage = store.get('ui.page', 'channel');
+function showPage(page) {
+  activePage = page;
+  store.set('ui.page', page);
+  document.querySelectorAll('#rail button').forEach((b) => b.classList.toggle('on', b.dataset.page === page));
+  document.querySelectorAll('.split-content .page').forEach((p) => { p.hidden = p.dataset.page !== page; });
+  if (page === 'spectrum') { renderSpectrum(); if (!preview) startSpectrumPoll(); }
+  else stopSpectrumPoll();
+  if (page === 'channel') renderPilots(last || {});
+  if (page === 'signal') renderSignal(last || {});
+}
+$('rail').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-page]');
+  if (b) showPage(b.dataset.page);
+});
 
 // ---- dialogs ----
 function openDialog(id) {
   $(id).hidden = false;
-  if (id === 'settings' && last) renderPilots(last);
+  if (id === 'settings') {
+    renderBands();
+    renderPilots(last || {});
+    renderSignal(last || {});
+    renderSpectrum();
+    showPage(activePage);
+    $('preview-tile').hidden = false;
+    renderStatusLine(last || {});
+  }
 }
 function closeDialogs() {
+  stopSpectrumPoll();
   $('settings').hidden = true;
   $('guide').hidden = true;
+  $('preview-tile').hidden = true;
+  $('status-line').hidden = true;
 }
 $('gear').onclick = () => openDialog('settings');
 $('guide-link').onclick = (e) => {
@@ -373,7 +970,7 @@ document.addEventListener('fullscreenchange', () => {
   $('fs-icon').setAttribute('d', document.fullscreenElement
     ? 'M5.5 1.5v4h-4M14.5 5.5h-4v-4M10.5 14.5v-4h4M1.5 10.5h4v4'
     : 'M1.5 5.5v-4h4M10.5 1.5h4v4M14.5 10.5v4h-4M5.5 14.5h-4v-4');
-  $('fs').title = document.fullscreenElement ? 'Exit full screen (F)' : 'Full screen (F)';
+  $('fs').title = document.fullscreenElement ? '退出全屏（F）' : '全屏（F）';
 });
 document.addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('input, textarea')) return;
@@ -398,7 +995,7 @@ wake();
 navigator.usb?.addEventListener('disconnect', (e) => {
   if (switching || phase === 'start' || !ADAPTERS.some((a) => a.productId === e.device.productId)) return;
   cmd('close');
-  fail('The adapter was unplugged. Plug it back in and click Connect.');
+  fail('网卡已拔出。请重新插好后点击“连接”。');
 });
 
 // ---- ?debug: stream tests, live numbers, the log ----
@@ -416,33 +1013,34 @@ function renderDebug() {
   if (dbgPrev) msps = ((s.banks - dbgPrev.banks) * 8192) / ((s.t - dbgPrev.t) / 1000) / 1e6;
   dbgPrev = s;
   $('dbg-stats').textContent =
-    `build ${BUILD}  ${navigator.userAgent.match(/(Chrome|Edg)\/[\d.]+/)?.[0] ?? ''}  isolated ${crossOriginIsolated}\n` +
-    `open ${s.open}  usb3 ${s.usb3}  chip ${s.chip}  rx ${s.rx_state} ${s.rx_error}\n` +
-    `mode ${s.mode}  fs ${(s.fs / 1e6).toFixed(0)} MS/s  watch ${s.watch_msps} MS/s${s.fallback ? ' (fallback)' : ''}\n` +
-    `received ${msps.toFixed(2)} MS/s  banks ${s.banks}  dropped ${s.dropped}  decode_dropped ${s.decode_dropped}  restarts ${s.restarts}\n` +
-    `last fault ${s.last_fault || '-'}\n` +
-    `dsp ${(+s.dsp_load).toFixed(2)}  decode ${(+s.decode_load).toFixed(2)}  snr ${s.snr_db?.toFixed(1) ?? '-'} dB\n` +
-    `video lock ${(100 * (v.lock || 0)).toFixed(1)} % ${v.std} colour ${v.colour} acq ${v.acquisitions} losses ${v.losses} ${(v.fps || 0).toFixed(0)} fps\n` +
-    `frames sent ${s.sent} skipped ${s.skipped} painted ${painted}  decode→paint ${latencyMs?.toFixed(1) ?? '-'} ms\n` +
-    `test ${s.test ? JSON.stringify(s.test) : '-'}`;
+    `构建 ${BUILD}  ${navigator.userAgent.match(/(Chrome|Edg)\/[\d.]+/)?.[0] ?? ''}  跨源隔离 ${crossOriginIsolated}\n` +
+    `已打开 ${s.open}  USB3 ${s.usb3}  芯片 ${s.chip}  接收 ${s.rx_state} ${s.rx_error}\n` +
+    `模式 ${s.mode}  采样 ${(s.fs / 1e6).toFixed(0)} MS/s  观看 ${s.watch_msps} MS/s${s.fallback ? '（已降级）' : ''}\n` +
+    `实际接收 ${msps.toFixed(2)} MS/s  数据块 ${s.banks}  丢失 ${s.dropped}  解码丢帧 ${s.decode_dropped}  重启 ${s.restarts}\n` +
+    `最近故障 ${s.last_fault || '-'}\n` +
+    `DSP ${(+s.dsp_load).toFixed(2)}  解码 ${(+s.decode_load).toFixed(2)}  信噪比 ${s.snr_db?.toFixed(1) ?? '-'} dB\n` +
+    `视频锁定 ${(100 * (v.lock || 0)).toFixed(1)} % ${v.std}  色彩 ${v.colour}  捕获 ${v.acquisitions}  失锁 ${v.losses}  ${(v.fps || 0).toFixed(0)} fps\n` +
+    `已发帧 ${s.sent}  跳过 ${s.skipped}  已绘制 ${painted}  解码→绘制 ${latencyMs?.toFixed(1) ?? '-'} ms\n` +
+    `测试 ${s.test ? JSON.stringify(s.test) : '-'}`;
   $('dbg-log').textContent = logLines.slice(-80).reverse().join('\n');
 }
 if (DEBUG) {
   const d = $('debug');
   d.hidden = false;
-  d.innerHTML = '<div><button data-c="test 2 20">Test 20 MS/s 20 s</button><button data-c="test 1 20">Test 40 MS/s 20 s</button>' +
-    '<button data-c="idle">Idle</button><button id="dbg-copy">Copy report</button></div>' +
-    '<pre id="dbg-stats">waiting for the receiver…</pre><pre class="log" id="dbg-log"></pre>';
+  d.innerHTML = '<div><button data-c="test 2 20">测试 20 MS/s · 20 秒</button><button data-c="test 1 20">测试 40 MS/s · 20 秒</button>' +
+    '<button data-c="idle">空闲</button><button id="dbg-copy">复制报告</button></div>' +
+    '<pre id="dbg-stats">等待接收器…</pre><pre class="log" id="dbg-log"></pre>';
   d.addEventListener('click', (e) => e.target.dataset.c && cmd(e.target.dataset.c));
   $('dbg-copy').onclick = () => navigator.clipboard?.writeText(`${$('dbg-stats').textContent}\n\n${logLines.join('\n')}`);
 }
 
 // ---- start ----
 if (!navigator.usb) {
-  card('fpvDROID needs Chrome or Edge on a computer: this browser cannot reach USB devices (WebUSB).', { help: false });
+  card('fpvDROID 需要在电脑上使用 Chrome 或 Edge 浏览器：当前浏览器无法访问 USB 设备（WebUSB）。', { help: false });
   $('connect').hidden = true;
+  $('browse').hidden = false;
 } else {
-  card('Analog FPV video in your browser.', { connect: true });
+  card('在浏览器中接收模拟 FPV 图传。', { connect: true, browse: true });
   // one paired adapter already plugged in: connect without a click
   pairedAdapters().then((ds) => ds.length === 1 && connect(false));
 }
