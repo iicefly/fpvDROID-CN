@@ -17,9 +17,26 @@
 
 namespace kp {
 
+namespace {
+// Current thread id for logging. Linux: the kernel TID; Darwin: the Mach thread port
+// (there is no gettid()). setpriority below targets the process off Linux, where the
+// thread-id argument has no portable meaning.
+int current_tid() {
+#if defined(__linux__)
+  return static_cast<int>(gettid());
+#else
+  return static_cast<int>(pthread_mach_thread_np(pthread_self()));
+#endif
+}
+}  // namespace
+
 void boost_thread(const char *what) {
-  const int tid = static_cast<int>(gettid());
+  const int tid = current_tid();
+#if defined(__linux__)
   const int rc = setpriority(PRIO_PROCESS, tid, -10);
+#else
+  const int rc = setpriority(PRIO_PROCESS, 0, -10);
+#endif
 #if defined(__linux__)
   char name[16];  // the kernel keeps 15 characters
   std::snprintf(name, sizeof name, "%s", what);
@@ -199,8 +216,12 @@ bool CoreKeeper::look() {
 }
 
 CoreKeeper calm_thread(const char *what) {
-  const int tid = static_cast<int>(gettid());
+  const int tid = current_tid();
+#if defined(__linux__)
   const int rc = setpriority(PRIO_PROCESS, tid, 10);
+#else
+  const int rc = setpriority(PRIO_PROCESS, 0, 10);
+#endif
 #if defined(__linux__)
   char name[16];  // the kernel keeps 15 characters
   std::snprintf(name, sizeof name, "%s", what);
