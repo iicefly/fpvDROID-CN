@@ -228,7 +228,7 @@ abstract class AppHarness {
     // ------------------------------------------------------------------------------------------ views
     val root: FrameLayout get() = (activity.findViewById<ViewGroup>(android.R.id.content)).getChildAt(0) as FrameLayout
     val menu: MenuView get() = views().filterIsInstance<MenuView>().single()
-    val hint: PictureButton get() = views().filterIsInstance<PictureButton>().single { it.text == "MENU" }
+    val hint: PictureButton get() = views().filterIsInstance<PictureButton>().single { it.text == "菜单" }
 
     fun views(from: View = activity.window.decorView): List<View> {
         val out = ArrayList<View>()

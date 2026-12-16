@@ -18,7 +18,7 @@ object Channels {
     const val SAME_CHANNEL_MHZ = 4.0
 
     /** Band letter to long name, in the order the picker shows them (Raceband first: by far the most common). */
-    val bands = listOf('R' to "Raceband", 'F' to "Fatshark", 'A' to "Boscam A", 'B' to "Boscam B", 'E' to "Boscam E", 'L' to "Lowband")
+    val bands = listOf('R' to "Raceband", 'F' to "F 组", 'A' to "A 组", 'B' to "B 组", 'E' to "E 组", 'L' to "Lowband")
 
     private val table = mapOf(
         'A' to intArrayOf(5865, 5845, 5825, 5805, 5785, 5765, 5745, 5725),

@@ -29,7 +29,7 @@ class MenuByItselfScenariosTest : MenuScenarioSteps() {
         assertTrue("the menu shows itself when the picture goes", menuShowing)
         assertTrue(fake.calls("setBackdrop").toString(), call("setBackdrop", true, false) in fake.calls("setBackdrop"))
         fades()
-        assertEquals("No adapter", headline)
+        assertEquals("未检测到网卡", headline)
 
         fake.clearCalls()
         plug(adapter())
@@ -49,7 +49,7 @@ class MenuByItselfScenariosTest : MenuScenarioSteps() {
         assertTrue(menuShowing)
         fades()
         // a finger on the status's words along the top (no action in NO_ADAPTER: harmless)
-        val status = views(menu).filterIsInstance<TextView>().first { it.text.toString().startsWith("Plug the Wi-Fi adapter") }
+        val status = views(menu).filterIsInstance<TextView>().first { it.text.toString().startsWith("将 Wi-Fi 网卡") }
         tapOn(status)
         assertEquals(State.NO_ADAPTER, link.state)
 

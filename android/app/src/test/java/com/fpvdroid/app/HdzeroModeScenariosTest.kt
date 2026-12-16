@@ -83,7 +83,7 @@ class HdzeroModeScenariosTest : MenuScenarioSteps() {
         running()
         fake.watchHdz = true
         advance(500)
-        assertEquals("Looking for a picture…", detail)
+        assertEquals("正在搜寻画面…", detail)
 
         // the front end locks; the data link says 1080p24
         fake.locked = true
@@ -91,7 +91,7 @@ class HdzeroModeScenariosTest : MenuScenarioSteps() {
         advance(500)
         val advice = str(R.string.undecoded_mode_advice, "1080p24")
         assertEquals(advice, detail)
-        assertTrue(advice, advice.contains("1080p24") && advice.contains("can't show"))
+        assertTrue(advice, advice.contains("1080p24") && advice.contains("暂不支持"))
         assertTrue("no picture: the headline stays ($headline)", headline.contains("HDZero") && headline.contains("F2"))
         assertTrue("again on the Signal tab: ${statsText()}", statsText().startsWith("$advice\n"))
 

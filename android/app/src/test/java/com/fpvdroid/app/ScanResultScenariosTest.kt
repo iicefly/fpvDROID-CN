@@ -44,7 +44,7 @@ class ScanResultScenariosTest : MenuScenarioSteps() {
         advance(300)
         assertEquals("no chips after a scan that saw nothing", emptyList<String>(), chips())
         // the radio is back on the saved channel, looking: the status still says what the scan came to
-        assertTrue("status should say the scan found no video: '$headline' / '$detail'", detail.contains("found no video"))
+        assertTrue("status should say the scan found no video: '$headline' / '$detail'", detail.contains("未发现图传"))
         assertEquals("no bars on R4", 0, tile("R4").bars)
 
         fake.clearCalls()

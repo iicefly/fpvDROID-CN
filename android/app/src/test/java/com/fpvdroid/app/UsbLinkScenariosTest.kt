@@ -53,14 +53,14 @@ class UsbLinkScenariosTest : AppHarness() {
         val failedAt = SystemClock.elapsedRealtime()
 
         assertEquals(State.WAITING, link.state)
-        assertEquals("The radio didn't start.", link.message)
+        assertEquals("接收器未能启动。", link.message)
         assertEquals("boom", link.cause)
         advance(300)
-        assertEquals("Trying again", headline)
+        assertEquals("重试中", headline)
         // plain words along the top; the radio's own words for it on the Signal tab, under them
-        assertEquals("The radio didn't start.", detail)
-        assertEquals("Try now", action)
-        assertTrue(views(menu).any { it is android.widget.TextView && it.text.toString() == "The radio didn't start.\nboom" })
+        assertEquals("接收器未能启动。", detail)
+        assertEquals("立即重试", action)
+        assertTrue(views(menu).any { it is android.widget.TextView && it.text.toString() == "接收器未能启动。\nboom" })
         assertEquals(1, fake.count("open"))
         assertEquals(1, fake.count("close"))
         assertEquals(listOf("open", "close"), fake.radioCalls().map { it.name }.filter { it == "open" || it == "close" })
@@ -163,7 +163,7 @@ class UsbLinkScenariosTest : AppHarness() {
         running()
         wedgeIntoHeldOpen()
         assertEquals(State.REOPENING, link.state)
-        assertEquals("The adapter's USB link froze.", link.message)
+        assertEquals("网卡 USB 链路卡死。", link.message)
         releaseUntilRunning()
         assertEquals("", link.message)
         // once more a few seconds later (not held), and then a third time within two minutes: the note says what to try
@@ -175,7 +175,7 @@ class UsbLinkScenariosTest : AppHarness() {
         wedgeIntoHeldOpen()
         assertEquals(4, fake.count("open"))
         assertEquals(State.REOPENING, link.state)
-        assertTrue(link.message, link.message.startsWith("The USB link froze 3 times in 2 minutes"))
+        assertTrue(link.message, link.message.startsWith("USB 链路在"))
         releaseUntilRunning()
         assertEquals("", link.message)
         // none of it was handled as a failure (no waits, no slower retries)
@@ -207,8 +207,8 @@ class UsbLinkScenariosTest : AppHarness() {
         advance(5000)
         faultIntoHeldOpen { fake.rxState = "lost" }
         assertEquals(State.REOPENING, link.state)
-        assertEquals("The adapter stopped answering.", link.message)
-        assertEquals("The adapter stopped answering.", detail)
+        assertEquals("网卡无响应。", link.message)
+        assertEquals("网卡无响应。", detail)
         assertFalse(menu.isOpen)
         releaseUntilRunning()
         assertEquals("", link.message)
@@ -223,7 +223,7 @@ class UsbLinkScenariosTest : AppHarness() {
         advanceUntil("the app to close the lost radio", 500) { fake.count("close") == 1 }
         val closedAt = SystemClock.elapsedRealtime()
         assertEquals(State.WAITING, link.state)
-        assertEquals("The adapter stopped answering.", link.message)
+        assertEquals("网卡无响应。", link.message)
         assertEquals("bulk transfer: no device", link.cause)
         assertEquals("no picture is kept for an adapter that is gone", 0, fake.count("holdPicture"))
         assertTrue("the menu says why the picture went", menu.isOpen)
@@ -259,7 +259,7 @@ class UsbLinkScenariosTest : AppHarness() {
         fake.openResults += "rtw_read: adapter not responding"
         fault()
         advanceUntil("the failed reopen", 1000) { link.state == State.WAITING }
-        assertEquals("The radio didn't start.", link.message)
+        assertEquals("接收器未能启动。", link.message)
         assertEquals("rtw_read: adapter not responding", link.cause)
         assertTrue("the menu says why the picture is not coming back", menu.isOpen)
         assertEquals(listOf<Any?>(UsbLink.HOLD_PICTURE_MS, 0), fake.calls("holdPicture").map { it.args[0] })
@@ -309,7 +309,7 @@ class UsbLinkScenariosTest : AppHarness() {
         fake.rxState = "lost"
         advanceUntil("the app to close the radio", 500) { link.state == State.WAITING }
         val failedAt = SystemClock.elapsedRealtime()
-        assertEquals("The adapter stopped answering. ${str(R.string.link_replug)}", link.message)
+        assertEquals("网卡无响应。 ${str(R.string.link_replug)}", link.message)
         assertTrue(menu.isOpen)
         assertEquals("no picture kept that time", UsbLink.LOSS_REOPENS, fake.count("holdPicture"))
         // its line in the log counts it as one of a radio that keeps failing, with no failure before it: the line
@@ -394,7 +394,7 @@ class UsbLinkScenariosTest : AppHarness() {
         // open -> no samples for 4 s -> close -> wait -> open ..., with no healthy spell in between
         advanceUntil("the fourth failure in a row", 60000) { fake.count("close") >= UsbLink.PERSISTENT_FAILURES }
         assertEquals(State.WAITING, link.state)
-        assertEquals("The adapter stopped sending data. ${str(R.string.link_replug)}", link.message)
+        assertEquals("网卡停止发送数据。 ${str(R.string.link_replug)}", link.message)
         val closes = fake.count("close")
         // and it still recovers by itself once the stream comes back
         fake.freezeBanks = false
@@ -454,7 +454,7 @@ class UsbLinkScenariosTest : AppHarness() {
         launch()
         assertEquals(State.SWITCHING, link.state)
         advance(300)
-        assertEquals("Switching to USB 3", headline)
+        assertEquals("切换到 USB 3", headline)
         assertEquals(0, fake.count("open"))
 
         unplug(d)   // re-enumeration: off the bus ...
@@ -486,9 +486,9 @@ class UsbLinkScenariosTest : AppHarness() {
         assertEquals(State.SWITCHING, link.state)
         advance(1000)
         assertEquals(State.FAILED, link.state)
-        assertTrue(link.message, link.message.startsWith("No adapter after the switch to USB 3"))
-        assertEquals("Adapter problem", headline)
-        assertEquals("Try again", action)
+        assertTrue(link.message, link.message.startsWith("切换 USB 3 后未检测到网卡"))
+        assertEquals("网卡异常", headline)
+        assertEquals("重试", action)
 
         // it is there after all (no broadcast came): the tap on the status opens it
         plug(adapter(), broadcast = false)
@@ -592,7 +592,7 @@ class UsbLinkScenariosTest : AppHarness() {
     fun usb2AfterTheSwitchWasTriedStartsNoRadioAndSaysToPlugItInAgain() {
         backAtUsb2AfterTheSwitch()
         advance(300)
-        assertEquals("USB 2 link", headline)
+        assertEquals("USB 2 链路", headline)
         assertEquals(str(R.string.status_usb2_replug), detail)
         assertEquals("nothing to try again: the chip does not switch twice", "", action)
         assertEquals("usb3 switch: already_tried", link.cause)
@@ -682,9 +682,9 @@ class UsbLinkScenariosTest : AppHarness() {
         launch()
         assertEquals(State.USB2, link.state)
         advance(300)
-        assertEquals("USB 2 link", headline)
+        assertEquals("USB 2 链路", headline)
         assertTrue(detail, detail.contains("USB 3"))
-        assertEquals("Try again", action)
+        assertEquals("重试", action)
         assertEquals(0, fake.count("watch"))
         assertEquals(0, fake.count("scan"))
     }
@@ -696,7 +696,7 @@ class UsbLinkScenariosTest : AppHarness() {
         launch()
         assertEquals(State.USB2, link.state)
         advance(300)
-        assertEquals("Try again", action)
+        assertEquals("重试", action)
         fake.superspeed = true
         tapStatus()
         advance(300)
@@ -714,7 +714,7 @@ class UsbLinkScenariosTest : AppHarness() {
         assertEquals(State.NO_ADAPTER, link.state)
         assertEquals(1, fake.count("close"))
         advance(300)
-        assertEquals("No adapter", headline)
+        assertEquals("未检测到网卡", headline)
 
         advance(10000)   // nothing retries on its own with nothing plugged in
         assertEquals(1, fake.count("open"))
@@ -753,10 +753,10 @@ class UsbLinkScenariosTest : AppHarness() {
         waitUntil("the worker inside open") { fake.insideOpen == 1 }
         looper.idleFor(Duration.ofMillis(24000))
         assertEquals(State.OPENING, link.state)
-        assertEquals("About five seconds.", detail)
+        assertEquals("约需五秒。", detail)
         looper.idleFor(Duration.ofMillis(1500))
         assertEquals(State.OPENING, link.state)
-        assertTrue(detail, detail.contains("Unplug the adapter"))
+        assertTrue(detail, detail.contains("拔插网卡"))
         fake.release()
         waitUntil("the open to land") { link.state == State.RUNNING }
     }
@@ -771,13 +771,13 @@ class UsbLinkScenariosTest : AppHarness() {
         assertEquals(1, permissionRequests.size)
         assertEquals(d, permissionRequests[0].first)
         advance(300)
-        assertEquals("Allow USB access", headline)
+        assertEquals("允许 USB 访问", headline)
 
         answerPermission(false)
         assertEquals(State.DENIED, link.state)
         advance(300)
-        assertEquals("USB access denied", headline)
-        assertEquals("Ask again", action)
+        assertEquals("USB 访问被拒绝", headline)
+        assertEquals("再次询问", action)
         advance(10000)
         assertEquals("a denial is not asked again by itself", 1, permissionRequests.size)
 

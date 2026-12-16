@@ -130,7 +130,7 @@ class MenuControlScenariosTest : MenuScenarioSteps() {
         showTab(R.string.tab_dvr)
         val row = control(R.string.dvr_recordings).parent as SettingRow
         waitUntil("the clips counted") { row.detailView.text.toString() != DvrFolder.PATH }
-        assertEquals("3 clips · 412 MB · 9 min 12 s in Movies/fpvDROID", row.detailView.text.toString())
+        assertEquals("3 个片段 · 412 MB · 9 分 12 秒，位于 Movies/fpvDROID", row.detailView.text.toString())
         click(control(R.string.dvr_recordings))
         val opened = checkNotNull(org.robolectric.Shadows.shadowOf(activity).nextStartedActivity)
         assertEquals(android.content.Intent.ACTION_VIEW, opened.action)
@@ -145,10 +145,10 @@ class MenuControlScenariosTest : MenuScenarioSteps() {
         tapOn(pill(R.string.record))
         fake.clips = DvrClips(4, 1_412_300_000, 3_752_400)
         checkNotNull(fake.clipDone).invoke("Saved test clip")
-        waitUntil("the new clip counted") { row.detailView.text.startsWith("4 clips") }
-        assertEquals("4 clips · 1.4 GB · 1 h 2 min in Movies/fpvDROID", row.detailView.text.toString())
-        assertEquals("1 clip · 800 kB · 42 s", DvrClips(1, 800_000, 42_000).summary(app.resources))
-        assertEquals("No clips", DvrClips(0, 0, 0).summary(app.resources))
+        waitUntil("the new clip counted") { row.detailView.text.startsWith("4 个片段") }
+        assertEquals("4 个片段 · 1.4 GB · 1 时 2 分，位于 Movies/fpvDROID", row.detailView.text.toString())
+        assertEquals("1 个片段 · 800 kB · 42 秒", DvrClips(1, 800_000, 42_000).summary(app.resources))
+        assertEquals("无片段", DvrClips(0, 0, 0).summary(app.resources))
     }
 
     @Test
@@ -259,17 +259,17 @@ class MenuControlScenariosTest : MenuScenarioSteps() {
     fun bitrateChooserShowsEachStandardsRateBeforeALock() {
         running()
         showTab(R.string.tab_dvr)
-        assertEquals("Balanced · NTSC 7, PAL 8 Mb/s", (control(R.string.dvr_quality) as PillButton).text.toString())
+        assertEquals("均衡 · NTSC 7, PAL 8 Mb/s", (control(R.string.dvr_quality) as PillButton).text.toString())
         click(control(R.string.dvr_quality))
         val chooser = org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog()
         val options = chooser.listView.adapter
-        assertEquals(listOf("Low · NTSC/PAL 4 Mb/s", "Balanced · NTSC 7, PAL 8 Mb/s", "Best · NTSC 13, PAL 14 Mb/s",
-            "Custom bitrate..."),
+        assertEquals(listOf("省流 · NTSC/PAL 4 Mb/s", "均衡 · NTSC 7, PAL 8 Mb/s", "高清 · NTSC 13, PAL 14 Mb/s",
+            "自定义码率…"),
             (0 until options.count).map { options.getItem(it).toString() })
         chooser.dismiss()
         fake.locked = true
         advance(300)
-        assertEquals("Balanced · NTSC 7 Mb/s", (control(R.string.dvr_quality) as PillButton).text.toString())
+        assertEquals("均衡 · NTSC 7 Mb/s", (control(R.string.dvr_quality) as PillButton).text.toString())
     }
 
     @Test
@@ -282,7 +282,7 @@ class MenuControlScenariosTest : MenuScenarioSteps() {
         click(control(R.string.dvr_quality))
         val chooser = org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog()
         val options = chooser.listView.adapter
-        assertEquals(listOf("Low · NTSC 4 Mb/s", "Balanced · NTSC 7 Mb/s", "Best · NTSC 13 Mb/s", "Custom bitrate..."),
+        assertEquals(listOf("省流 · NTSC 4 Mb/s", "均衡 · NTSC 7 Mb/s", "高清 · NTSC 13 Mb/s", "自定义码率…"),
             (0 until options.count).map { options.getItem(it).toString() })
         chooser.listView.performItemClick(null, 0, 0)
         assertTrue((control(R.string.dvr_quality) as PillButton).text.contains("4 Mb/s"))
@@ -495,7 +495,7 @@ class MenuControlScenariosTest : MenuScenarioSteps() {
         running()
         viewTab()
         val goggles = control(R.string.goggles) as Toggle
-        val title = views(menu).filterIsInstance<TextView>().first { it.text.toString() == "Goggles" }
+        val title = views(menu).filterIsInstance<TextView>().first { it.text.toString() == "眼镜模式" }
         fake.clearCalls()
         tapOn(title)
         assertTrue(goggles.isOn)
@@ -557,17 +557,17 @@ class MenuControlScenariosTest : MenuScenarioSteps() {
         assertEquals("android.widget.Switch", n.className.toString())
         assertTrue(n.isCheckable)
         assertFalse(n.isChecked)
-        assertEquals("Goggles", n.contentDescription?.toString())
+        assertEquals("眼镜模式", n.contentDescription?.toString())
         goggles.performClick()
         settle()
         n = goggles.createAccessibilityNodeInfo()
         assertTrue("checked once on", n.isChecked)
 
         val seg = control(R.string.scaling) as Segmented
-        assertEquals("Scaling: Fit", seg.createAccessibilityNodeInfo().contentDescription?.toString())
+        assertEquals("缩放方式：适应", seg.createAccessibilityNodeInfo().contentDescription?.toString())
         pick(seg, 2, 3)
         assertEquals(Settings.CROP, seg.selected)
-        assertEquals("Scaling: Crop", seg.createAccessibilityNodeInfo().contentDescription?.toString())
+        assertEquals("缩放方式：裁剪", seg.createAccessibilityNodeInfo().contentDescription?.toString())
 
         val s = sizeSlider()
         val r = s.createAccessibilityNodeInfo().rangeInfo

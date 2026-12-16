@@ -19,8 +19,8 @@ data class Carrier(val mhz: Double, val widthMhz: Double, val snrDb: Float, val 
 enum class SignalKind(val code: String, val label: String) {
     DJI("dji", "DJI"),
     HDZERO("hdzero", "HDZero"),
-    HDZERO_NARROW("hdzero_narrow", "HDZero narrow"),
-    DIGITAL("digital", "Digital"),
+    HDZERO_NARROW("hdzero_narrow", "HDZero 窄带"),
+    DIGITAL("digital", "数字"),
     WIFI("wifi", "Wi-Fi");
 
     companion object {

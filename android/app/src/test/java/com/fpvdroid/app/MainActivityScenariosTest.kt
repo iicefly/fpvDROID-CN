@@ -64,7 +64,7 @@ class MainActivityScenariosTest : AppHarness() {
         launch()
         advance(300)
         assertTrue(menu.isOpen)
-        assertEquals("No adapter", headline)
+        assertEquals("未检测到网卡", headline)
         assertEquals(State.NO_ADAPTER, link.state)
         val c = changes()
         assertTrue(c.toString(), call("setBackdrop", true, true) in c)
@@ -93,7 +93,7 @@ class MainActivityScenariosTest : AppHarness() {
         assertEquals(0, fake.count("watch"))
         assertEquals("no channel yet: the card says NO SIGNAL", call("setCardLabel", ""), fake.last("setCardLabel"))
         advance(300)
-        assertEquals("Scanning", headline)
+        assertEquals("扫描中", headline)
 
         fake.finishScan(listOf(FakeEngine.Pilot(5769.2, "R4", 31.0)))
         advance(300)
@@ -111,8 +111,8 @@ class MainActivityScenariosTest : AppHarness() {
         launch()
         fake.finishScan(emptyList())
         advance(300)
-        assertEquals("Ready", headline)
-        assertTrue(detail, detail.contains("found no video"))
+        assertEquals("就绪", headline)
+        assertTrue(detail, detail.contains("未发现图传"))
         assertEquals(0, savedSettings().channelMhz)
         advance(10000)   // an idle radio still streams: nothing to recover from
         assertEquals(1, fake.count("open"))
@@ -229,7 +229,7 @@ class MainActivityScenariosTest : AppHarness() {
         fake.locked = true
         advance(500)
         assertEquals("locked: nothing over the picture but the dot", "", headline)
-        assertTrue(detail, detail.contains("fps"))
+        assertTrue(detail, detail.contains("帧/秒"))
         fake.locked = false
         advance(500)
         assertTrue("the picture lost: the headline is back ($headline)", headline.contains("F2"))
@@ -246,13 +246,13 @@ class MainActivityScenariosTest : AppHarness() {
         val row = menu.statusLine
         fun where() = IntArray(2).also { row.getLocationInWindow(it) }.toList()
         val open = where()
-        assertEquals("Looking for a picture…", line)
+        assertEquals("正在搜寻画面…", line)
 
         click(preview())
         looper.idleFor(Duration.ofMillis(300))
         assertFalse(menu.isOpen)
         assertEquals(View.INVISIBLE, menu.body.visibility)
-        assertEquals("Looking for a picture…", line)
+        assertEquals("正在搜寻画面…", line)
         layOut()
         assertEquals("in the same place", open, where())
 
@@ -279,7 +279,7 @@ class MainActivityScenariosTest : AppHarness() {
         click(hint)
         advance(500)
         assertTrue(menu.isOpen)
-        assertTrue(line, line.contains("fps"))
+        assertTrue(line, line.contains("帧/秒"))
     }
 
     /** Closed with something to do ("Ask again"), the line's action still does it. */
@@ -289,11 +289,11 @@ class MainActivityScenariosTest : AppHarness() {
         launch()
         answerPermission(false)
         advance(300)
-        assertEquals("Ask again", action)
+        assertEquals("再次询问", action)
         click(preview())
         looper.idleFor(Duration.ofMillis(300))
         assertFalse(menu.isOpen)
-        assertEquals("fpvDROID can't use the adapter without it. Ask again", line)
+        assertEquals("缺少权限，fpvDROID 无法使用网卡。 再次询问", line)
         layOut()
         val r = IntArray(2).also { root.getLocationInWindow(it) }
         val a = IntArray(2).also { menu.statusLine.action.getLocationInWindow(it) }
@@ -427,18 +427,18 @@ class MainActivityScenariosTest : AppHarness() {
     fun theSignalTabSaysWhatDiversityMakesOfTheAntennas() {
         running()
         showTab(R.string.tab_signal)
-        fun antennas() = views(menu).filterIsInstance<TextView>().flatMap { it.text.lines() }.firstOrNull { it.startsWith("Antenna") }
+        fun antennas() = views(menu).filterIsInstance<TextView>().flatMap { it.text.lines() }.firstOrNull { it.startsWith("天线") }
         fake.diversity = "combine"
         advance(500)
-        assertEquals("Antenna A 24 dB · B 19 dB · together 26 dB", antennas())
+        assertEquals("天线 A 24 dB · B 19 dB · 合计 26 dB", antennas())
         fake.watchHdz = true
         advance(500)
-        assertEquals("Antenna A 24 dB · B 19 dB · combined", antennas())
+        assertEquals("天线 A 24 dB · B 19 dB · 合并", antennas())
         fake.watchHdz = false
         fake.diversity = "best"
         fake.activeAntenna = 1
         advance(500)
-        assertEquals("Antenna A 24 dB · B 19 dB · using B", antennas())
+        assertEquals("天线 A 24 dB · B 19 dB · 使用 B", antennas())
         fake.diversity = "off"
         advance(500)
         assertNull(antennas())
@@ -685,9 +685,9 @@ class MainActivityScenariosTest : AppHarness() {
         click(pill(R.string.scan))
         assertChanges(call("scan", 5800e6))
         advance(300)
-        assertEquals("Scanning", headline)
+        assertEquals("扫描中", headline)
         assertFalse("Scan is not pressable again while scanning", views(menu).filterIsInstance<PillButton>()
-            .first { it.text.toString() == "Scanning" }.isEnabled)
+            .first { it.text.toString() == "扫描中" }.isEnabled)
     }
 
     @Test
@@ -959,7 +959,7 @@ class MainActivityScenariosTest : AppHarness() {
         repeat(3) { fake.rawStatus += bad }
         advance(1000)
         assertEquals(State.RUNNING, link.state)
-        assertTrue(detail, detail.contains("fps"))
+        assertTrue(detail, detail.contains("帧/秒"))
     }
 
     /** A pilot whose frequency came out as nan (the scan's measurement, not the app's): no crash. */
@@ -983,7 +983,7 @@ class MainActivityScenariosTest : AppHarness() {
         assertEquals(listOf(call("streamTest", 1, 60.0)), fake.calls("streamTest"))
         assertEquals(0, fake.count("watch"))
         advance(500)
-        assertEquals("USB test", headline)
+        assertEquals("USB 测试", headline)
         fake.finishStreamTest(40.0)
         advance(500)
         assertEquals(listOf(call("streamTest", 1, 60.0), call("streamTest", 2, 60.0)), fake.calls("streamTest"))

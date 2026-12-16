@@ -58,9 +58,9 @@ class SpectrumScenariosTest : AppHarness() {
         assertEquals(listOf(sweep(main)), fake.radioCalls().filter { it.name in setOf("sweep", "watch", "scan", "idle") })
         assertEquals("sweep", fake.mode)
         advance(300)
-        assertEquals("Spectrum", headline)
-        assertTrue(detail, detail.contains("paused"))
-        assertEquals("Sweeping", pill(R.string.sweep_running).text.toString())
+        assertEquals("频谱", headline)
+        assertTrue(detail, detail.contains("暂停"))
+        assertEquals("扫频中", pill(R.string.sweep_running).text.toString())
         assertFalse(pill(R.string.sweep_running).isEnabled)
 
         fake.clearCalls()
@@ -212,9 +212,9 @@ class SpectrumScenariosTest : AppHarness() {
         click(usedChip("CH2"))   // a DJI channel: there is no picture to be had from it
         assertEquals(0, fake.count("watch"))
         assertEquals("sweep", fake.mode)
-        assertTrue(views(menu).any { it is android.widget.TextView && it.isShown && it.text.toString() == "Only analog and HDZero video can be shown" })
+        assertTrue(views(menu).any { it is android.widget.TextView && it.isShown && it.text.toString() == "仅可显示模拟与 HDZero 图传" })
         advance(3500)
-        assertFalse(views(menu).any { it is android.widget.TextView && it.isShown && it.text.toString() == "Only analog and HDZero video can be shown" })
+        assertFalse(views(menu).any { it is android.widget.TextView && it.isShown && it.text.toString() == "仅可显示模拟与 HDZero 图传" })
 
         click(usedChip("B1"))   // off the O4's channels: the analog channel it is on
         assertEquals(call("watch", 5733e6, true), fake.last("watch"))
@@ -383,13 +383,13 @@ class SpectrumScenariosTest : AppHarness() {
         assertEquals(Signal(5695.2 - 18.5 / 2, 5695.2 + 18.5 / 2, SignalKind.DJI, "DJI"), graph.spectrum!!.signals.first())   // and the signals
         assertEquals(4, graph.spectrum!!.signals.size)
         // the F band is marked: a signal on one of its channels is named by it, the others by the analog channel they are on
-        assertEquals(listOf("DJI R2", "Digital A7", "HDZero R4", "R5", "HDZero narrow F6"), used())
+        assertEquals(listOf("DJI R2", "数字 A7", "HDZero R4", "R5", "HDZero 窄带 F6"), used())
 
         fake.clearCalls()
         click(usedChip("DJI R2"))
         assertEquals(0, fake.count("watch"))
         assertEquals("sweep", fake.mode)
-        assertTrue(views(menu).any { it is android.widget.TextView && it.isShown && it.text.toString() == "Only analog and HDZero video can be shown" })
+        assertTrue(views(menu).any { it is android.widget.TextView && it.isShown && it.text.toString() == "仅可显示模拟与 HDZero 图传" })
 
         // a tap on the graph over it: the same
         val g = graph
@@ -399,10 +399,10 @@ class SpectrumScenariosTest : AppHarness() {
         // the system picker still names the channels: the radio's verdict goes before
         pickSystem(ChannelSystem.DJI)
         advance(300)
-        assertEquals(listOf("DJI CH2", "Digital A7", "HDZero CH4", "CH5", "HDZero narrow R6"), used())
+        assertEquals(listOf("DJI CH2", "数字 A7", "HDZero CH4", "CH5", "HDZero 窄带 R6"), used())
         pickSystem(ChannelSystem.HDZERO)
         advance(300)
-        assertEquals(listOf("DJI R2", "Digital A7", "HDZero R4", "R5", "HDZero narrow R6"), used())
+        assertEquals(listOf("DJI R2", "数字 A7", "HDZero R4", "R5", "HDZero 窄带 R6"), used())
 
         pickSystem(ChannelSystem.ANALOG)
         advance(300)
@@ -414,7 +414,7 @@ class SpectrumScenariosTest : AppHarness() {
         assertFalse(savedSettings().hdzero)
         pickSystem(ChannelSystem.HDZERO)
         advance(300)
-        click(usedChip("HDZero narrow R6"))   // the narrow band's: HDZero too, on its channel
+        click(usedChip("HDZero 窄带 R6"))   // the narrow band's: HDZero too, on its channel
         assertEquals(call("watch", 5843e6, true, "hdzero"), fake.last("watch"))
         assertTrue(savedSettings().hdzero)
     }
@@ -469,18 +469,18 @@ class SpectrumScenariosTest : AppHarness() {
         showTab(R.string.tab_spectrum)
         advance(300)
         assertEquals(listOf("R4"), used())   // no "A7" beside "Wi-Fi 149"
-        assertEquals(listOf("Wi-Fi 149, in use", "Wi-Fi 173\u2013177, idle"), wifiChips())
+        assertEquals(listOf("Wi-Fi 149，占用中", "Wi-Fi 173\u2013177，空闲"), wifiChips())
         assertEquals(listOf("Wi-Fi 149", "Wi-Fi 173\u2013177"), graph.wifi.map { it.label })
         assertEquals(SignalKind.WIFI, graph.onAir.first { it.carrier.mhz == 5745.3 }.spot.kind)
         val words = graph.contentDescription.toString()
-        assertTrue(words, words.endsWith("In use: R4. Wi-Fi: Wi-Fi 149, in use, Wi-Fi 173\u2013177, idle"))
-        assertTrue(says("In use"))
+        assertTrue(words, words.endsWith("占用中：R4. Wi-Fi：Wi-Fi 149，占用中, Wi-Fi 173\u2013177，空闲"))
+        assertTrue(says("占用中"))
 
         fake.clearCalls()
-        click(wifiChip("Wi-Fi 173\u2013177, idle"))   // there is no picture to be had from it
+        click(wifiChip("Wi-Fi 173\u2013177，空闲"))   // there is no picture to be had from it
         assertEquals(0, fake.count("watch"))
         assertEquals("sweep", fake.mode)
-        assertTrue(says("Only analog and HDZero video can be shown"))
+        assertTrue(says("仅可显示模拟与 HDZero 图传"))
         val g = graph
         tap(g, ((5745.3 - 5635) / (5955 - 5635) * g.width).toFloat(), g.height * 0.3f)   // the network's carrier on the graph
         assertEquals(0, fake.count("watch"))
@@ -500,9 +500,9 @@ class SpectrumScenariosTest : AppHarness() {
         fake.signals += Signal(5735.0, 5755.0, SignalKind.WIFI, "Wi-Fi 149", active = false)
         showTab(R.string.tab_spectrum)
         advance(300)
-        assertEquals(listOf("Wi-Fi 149, idle"), wifiChips())
-        assertTrue(says("Only idle Wi-Fi"))
-        assertFalse(says("In use"))
+        assertEquals(listOf("Wi-Fi 149，空闲"), wifiChips())
+        assertTrue(says("仅空闲 Wi-Fi"))
+        assertFalse(says("占用中"))
     }
 
     /** Names and tags packed in two rows: a third label that would run into both goes where the rows end sooner. */
@@ -529,7 +529,7 @@ class SpectrumScenariosTest : AppHarness() {
         showTab(R.string.tab_spectrum)
         advance(300)
         assertEquals(0, fake.count("sweep"))
-        assertTrue(graph.emptyText, graph.emptyText.contains("radio"))
+        assertTrue(graph.emptyText, graph.emptyText.contains("接收器"))
         assertFalse(pill(R.string.sweep).isEnabled)
     }
 }
