@@ -1,6 +1,8 @@
 [![discord](https://img.shields.io/discord/1579541820348567585?logo=discord "Discord")](https://discord.gg/3shCmk8Fq2)
 [![GitHub Downloads (all assets, latest release)](https://img.shields.io/github/downloads/Auburn/fpvDROID/latest/total)](https://github.com/Auburn/fpvDROID/releases/latest)
 
+[简体中文说明（分支 / 构建 / 汉化口径）](README.zh-CN.md)
+
 # fpvDROID
 
 fpvDROID turns an Android phone into an FPV VRX. Plug a cheap USB Wi-Fi adapter with the RTL8812BU chip into the phone, and watch 5.8Ghz analog or HDZero video feeds.
