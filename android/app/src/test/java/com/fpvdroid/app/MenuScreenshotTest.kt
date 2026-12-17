@@ -20,6 +20,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
@@ -79,11 +80,16 @@ class MenuScreenshotTest {
         c.drawRoundRect(where, r, r, p)
     }
 
-    private val live = MenuState(
-        tone = Tone.LIVE, headline = "R4 · 5769 MHz", detail = "NTSC · 60 fps · 27 dB", radioReady = true, locked = true,
-        found = listOf(Found(5769.2, "R4", 31f, "NTSC"), Found(5843.0, "R6", 22f, "NTSC"), Found(5760.4, "F2", 12f, "PAL")),
-        stats = "USB 3 · 40 MS/s · processing 46% · 0 dropped · 0 restarts",
-    )
+    private val live: MenuState by lazy {
+        MenuState(
+            tone = Tone.LIVE,
+            headline = listOf("R4", str(R.string.mhz, 5769)).joinToString(SEP),
+            detail = listOfNotNull("NTSC", str(R.string.status_fps, 60f), str(R.string.status_db, 27f)).joinToString(SEP),
+            radioReady = true, locked = true,
+            found = listOf(Found(5769.2, "R4", 31f, "NTSC"), Found(5843.0, "R6", 22f, "NTSC"), Found(5760.4, "F2", 12f, "PAL")),
+            stats = statsLine(46, 0, 0),
+        )
+    }
 
     /** A bare activity that draws larger on a tablet, as [MainActivity] does. */
     class MenuActivity : Activity() {
@@ -128,6 +134,17 @@ class MenuScreenshotTest {
         v.layout(0, 0, w, h)
     }
 
+    /** The radio's own figures line, as [StatusWords.figures] joins them: wording from strings.xml. */
+    private fun statsLine(processing: Int, dropped: Int, restarts: Int, rate: Int = 40): String =
+        listOf(
+            str(R.string.stats_usb3), str(R.string.stats_rate, rate.toFloat()),
+            str(R.string.stats_processing, processing.toFloat()), str(R.string.stats_dropped, dropped),
+            RuntimeEnvironment.getApplication().resources.getQuantityString(R.plurals.stats_restarts, restarts, restarts),
+        ).joinToString(SEP)
+
+    /** The two-antenna line under the Signal tab: both channels, and what the diversity makes of them. */
+    private fun antennaLine(use: String) = str(R.string.stats_antennas, 24f, 19f) + SEP + use
+
     private val tuned: Settings.() -> Unit = { band = 'R'; channelMhz = 5769 }
     private val hdzeroF4: Settings.() -> Unit = { band = 'F'; channelMhz = 5800; hdzero = true }
 
@@ -146,28 +163,28 @@ class MenuScreenshotTest {
 
     @Test @Config(qualifiers = PHONE)
     fun channelScanning() = shoot("channel_scanning", Tab.CHANNEL, MenuState(
-        tone = Tone.BUSY, headline = "Scanning", detail = "Looking for video on every channel.", radioReady = true,
+        tone = Tone.BUSY, headline = str(R.string.status_scanning), detail = str(R.string.status_scanning_detail), radioReady = true,
         scanning = true, scanStep = 7, scanSteps = 29), 2400, 1080, tuned)
 
     @Test @Config(qualifiers = PHONE)
     fun channelNoAdapter() = shoot("channel_noadapter", Tab.CHANNEL, MenuState(
-        tone = Tone.IDLE, headline = "No adapter", detail = "Plug the Wi-Fi adapter into the phone's USB port."), 2400, 1080)
+        tone = Tone.IDLE, headline = str(R.string.status_no_adapter), detail = str(R.string.status_no_adapter_detail)), 2400, 1080)
 
     @Test @Config(qualifiers = PHONE)
     fun channelError() = shoot("channel_error", Tab.CHANNEL, MenuState(
-        tone = Tone.WARN, headline = "Trying again",
-        detail = "The radio didn't start.", action = "Try now",
-        stats = "The radio didn't start.\nbulk transfer timed out while loading firmware"), 2400, 1080)
+        tone = Tone.WARN, headline = str(R.string.status_waiting),
+        detail = str(R.string.link_no_start), action = str(R.string.status_waiting_action),
+        stats = str(R.string.link_no_start) + "\nbulk transfer timed out while loading firmware"), 2400, 1080)
 
     /** The same trouble on the Signal tab: the status line's words again, and the radio's own under them. */
     @Test @Config(qualifiers = PHONE)
     fun signalError() = shoot("signal_error", Tab.SIGNAL, MenuState(
-        tone = Tone.WARN, headline = "Trying again", detail = "The radio didn't start.", action = "Try now",
-        stats = "The radio didn't start.\nbulk transfer timed out while loading firmware"), 2400, 1080)
+        tone = Tone.WARN, headline = str(R.string.status_waiting), detail = str(R.string.link_no_start), action = str(R.string.status_waiting_action),
+        stats = str(R.string.link_no_start) + "\nbulk transfer timed out while loading firmware"), 2400, 1080)
 
     /** Nothing to say along the top: the name of the app there instead. */
     @Test @Config(qualifiers = PHONE)
-    fun channelQuiet() = shoot("channel_quiet", Tab.CHANNEL, MenuState(tone = Tone.BUSY, headline = "Working", radioReady = true),
+    fun channelQuiet() = shoot("channel_quiet", Tab.CHANNEL, MenuState(tone = Tone.BUSY, headline = str(R.string.status_working), radioReady = true),
         2400, 1080, tuned)
 
     @Test @Config(qualifiers = PHONE)
@@ -183,8 +200,8 @@ class MenuScreenshotTest {
 
     /** The menu closed with something to do: the action is there too. */
     @Test @Config(qualifiers = PHONE)
-    fun closedError() = shoot("closed_error", Tab.CHANNEL, MenuState(tone = Tone.ERROR, headline = "Adapter problem",
-        detail = "The radio didn't start. ${str(R.string.link_replug)}", action = "Try again"), 2400, 1080, tuned) { it.close() }
+    fun closedError() = shoot("closed_error", Tab.CHANNEL, MenuState(tone = Tone.ERROR, headline = str(R.string.status_failed),
+        detail = str(R.string.link_no_start) + " " + str(R.string.link_replug), action = str(R.string.status_try_again)), 2400, 1080, tuned) { it.close() }
 
     /** The longer Stop recording label shares the Menu pill's style and has room for the status dot. */
     @Test @Config(qualifiers = PHONE)
@@ -198,7 +215,7 @@ class MenuScreenshotTest {
     @Test @Config(qualifiers = PHONE)
     fun hint() {
         val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
-        val hint = PictureButton(activity, "MENU")
+        val hint = PictureButton(activity, str(R.string.menu_button))
         hint.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
         hint.layout(0, 0, hint.measuredWidth, hint.measuredHeight)
         val bitmap = Bitmap.createBitmap(hint.measuredWidth, hint.measuredHeight, Bitmap.Config.ARGB_8888)
@@ -226,12 +243,12 @@ class MenuScreenshotTest {
 
     @Test @Config(qualifiers = PHONE)
     fun signalDiversity() = shoot("signal_diversity", Tab.SIGNAL, live.copy(
-        stats = "USB 3 · 40 MS/s · processing 58% · 0 dropped · 0 restarts\nAntenna A 24 dB · B 19 dB · together 26 dB"),
+        stats = statsLine(58, 0, 0) + "\n" + antennaLine(str(R.string.stats_together, 26f))),
         2400, 1080, { tuned(); diversity = Diversity.COMBINE })
 
     @Test @Config(qualifiers = PHONE)
     fun signalDiversityBest() = shoot("signal_diversity_best", Tab.SIGNAL, live.copy(
-        stats = "USB 3 · 40 MS/s · processing 41% · 0 dropped · 0 restarts\nAntenna A 24 dB · B 19 dB · using A"),
+        stats = statsLine(41, 0, 0) + "\n" + antennaLine(str(R.string.stats_using_a))),
         2400, 1080, { tuned(); diversity = Diversity.BEST })
 
     @Test @Config(qualifiers = PHONE)
@@ -259,8 +276,10 @@ class MenuScreenshotTest {
 
     private val onAir = arrayOf(Carrier(5658.4, 11.0, 18f), Carrier(5712.0, 9.0, 9f), Carrier(5769.2, 13.0, 31f), Carrier(5880.6, 12.0, 24f))
 
-    private val sweeping = MenuState(tone = Tone.BUSY, headline = "Spectrum", detail = "Picture paused while sweeping.",
-        radioReady = true, sweeping = true, spectrum = spectrumOf(*onAir, at = 5805.0))
+    private val sweeping: MenuState by lazy {
+        MenuState(tone = Tone.BUSY, headline = str(R.string.status_sweeping), detail = str(R.string.status_sweeping_detail),
+            radioReady = true, sweeping = true, spectrum = spectrumOf(*onAir, at = 5805.0))
+    }
 
     @Test @Config(qualifiers = PHONE)
     fun spectrumSweeping() = shoot("spectrum_sweeping", Tab.SPECTRUM, sweeping, 2400, 1080, tuned)
@@ -347,7 +366,7 @@ class MenuScreenshotTest {
 
     @Test @Config(qualifiers = PHONE)
     fun spectrumNoAdapter() = shoot("spectrum_noadapter", Tab.SPECTRUM, MenuState(
-        tone = Tone.IDLE, headline = "No adapter", detail = "Plug the Wi-Fi adapter into the phone's USB port."), 2400, 1080)
+        tone = Tone.IDLE, headline = str(R.string.status_no_adapter), detail = str(R.string.status_no_adapter_detail)), 2400, 1080)
 
     // ---------------------------------------------------------------- small phone, 1600 x 720 at 320 dpi
     @Test @Config(qualifiers = SMALL)
@@ -366,18 +385,18 @@ class MenuScreenshotTest {
     /** A short screen and a long status: the line of the status along the top, the tabs and the preview all fit. */
     @Test @Config(qualifiers = SMALL)
     fun smallNoAdapter() = shoot("small_noadapter", Tab.CHANNEL, MenuState(
-        tone = Tone.IDLE, headline = "No adapter", detail = "Plug the Wi-Fi adapter into the phone's USB port."), 1600, 720)
+        tone = Tone.IDLE, headline = str(R.string.status_no_adapter), detail = str(R.string.status_no_adapter_detail)), 1600, 720)
 
     @Test @Config(qualifiers = SMALL)
     fun smallError() = shoot("small_error", Tab.VIEW, MenuState(
-        tone = Tone.WARN, headline = "Trying again",
-        detail = "The adapter stopped sending data. ${str(R.string.link_replug)}",
-        action = "Try now"), 1600, 720)
+        tone = Tone.WARN, headline = str(R.string.status_waiting),
+        detail = str(R.string.link_no_data) + " " + str(R.string.link_replug),
+        action = str(R.string.status_waiting_action)), 1600, 720)
 
     /** Narrower still: the same screen with a camera cutout taking 68 dp of its width. */
     @Test @Config(qualifiers = "w732dp-h360dp-land-xhdpi")
     fun narrowView() = shoot("narrow_view", Tab.VIEW, MenuState(
-        tone = Tone.IDLE, headline = "No adapter", detail = "Plug the Wi-Fi adapter into the phone's USB port."), 1464, 720,
+        tone = Tone.IDLE, headline = str(R.string.status_no_adapter), detail = str(R.string.status_no_adapter_detail)), 1464, 720,
         { goggles = true })
 
     /** The narrow screen's Channel tab with HDZero's twelve tiles: four to a row, as on every screen. */
