@@ -189,7 +189,7 @@ scripts/build-desktop.sh    # kp_replay / kp_live / kp_sim / kp_gen 及原生单
 ## 远端与同步
 
 - `origin` → `Auburn/fpvDROID`（上游，仅拉取更新，未推送）
-- `mine` → `iicefly/fpvDROID`（本仓库，后续推送走这里）
+- `mine` → `iicefly/fpvDROID-CN`（本仓库，后续推送走这里）
 
 ```sh
 git push mine android/zh-translation     # 推送当前分支
