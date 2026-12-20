@@ -139,6 +139,8 @@ button.x:hover { background: var(--fill); }
 .opt-row:last-child { border-bottom: 0; }
 .opt-row > span { font-size: 13px; }
 .opt-row b { font-variant-numeric: tabular-nums; font-weight: 600; min-width: 44px; text-align: right; }
+.dir-row { display: flex; align-items: center; gap: 10px; }
+.dir-row b { min-width: 0; text-align: right; font-weight: 500; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .seg { display: flex; gap: 4px; }
 .seg button { border: 1px solid var(--line); background: transparent; color: var(--text); border-radius: 6px; padding: 4px 10px; cursor: pointer; font-size: 12px; }
 .seg button.on { background: var(--accent); color: var(--on-light); border-color: var(--accent); font-weight: 600; }
@@ -171,6 +173,21 @@ input[type="range"] { flex: 1; max-width: 160px; accent-color: var(--accent); }
 #pilots .row b { color: #fff; }
 #pilots .tag { font-size: 11px; color: var(--accent); text-align: right; }
 #pilots-note { margin: 8px 0 0; }
+/* spectrum / found chips: clickable on-air carriers, note-tagged Wi-Fi networks */
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.chip { border: 1px solid var(--line); background: var(--fill); color: var(--text); border-radius: 999px;
+  padding: 4px 11px; font-size: 12px; cursor: pointer; font-variant-numeric: tabular-nums; }
+.chip:hover { background: var(--fill-strong); }
+.chip.on { background: var(--accent); color: var(--on-light); border-color: var(--accent); font-weight: 600; }
+.chip .note { color: var(--dim); margin-left: 5px; }
+.chip.on .note { color: var(--on-light); }
+.chip.wifi { border-color: rgba(150,160,255,0.45); }
+/* overload advice on the Signal tab */
+.warn { color: var(--mid); margin: 10px 0 0; line-height: 1.5; }
+.warn.bad { color: var(--bad); }
+#bitrate-input { background: var(--fill); border: 1px solid var(--line); border-radius: 6px; color: var(--text);
+  padding: 5px 8px; font: inherit; }
+#bitrate-error { color: var(--bad); margin: 8px 0 0; }
 .guide ol { padding-left: 20px; } .guide li { margin: 4px 0; } .guide h3 { margin: 14px 0 4px; font-size: 13px; }
 
 /* ?debug */

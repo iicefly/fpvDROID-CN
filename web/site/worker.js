@@ -77,7 +77,38 @@ function wsdrBulkStop(ctl) {
 }
 
 try {
-  const m = await createFpvDroid({
+  // HDZero OSD font: decode the goggles' 24bpp BTFL_000.bmp (bottom-up, BGR, rows padded to 4 bytes) into
+// 0xAARRGGBB pixels in the wasm heap and hand them to the radio. Mirrors Android's loadOsdFont.
+async function loadOsdFont(M) {
+  try {
+    const buf = await (await (await fetch('osd/BTFL_000.bmp')).arrayBuffer());
+    const dv = new DataView(buf);
+    const dataOff = dv.getUint32(10, true);
+    const w = dv.getInt32(18, true);
+    let h = dv.getInt32(22, true);
+    const bottomUp = h > 0;
+    h = Math.abs(h);
+    const rowBytes = Math.floor((w * 3 + 3) / 4) * 4;
+    const px = new Uint32Array(w * h);
+    for (let y = 0; y < h; y++) {
+      const sy = bottomUp ? h - 1 - y : y;
+      for (let x = 0; x < w; x++) {
+        const i = dataOff + sy * rowBytes + x * 3;
+        const b = dv.getUint8(i), g = dv.getUint8(i + 1), r = dv.getUint8(i + 2);
+        px[y * w + x] = 0xff000000 | (r << 16) | (g << 8) | b;
+      }
+    }
+    const ptr = M._malloc(px.byteLength);
+    M.HEAP32.set(px, ptr >> 2);
+    M._kp_set_osd_font(ptr, w, h);
+    M._free(ptr);
+    self.postMessage({ t: 'log', text: `osd: font loaded ${w} x ${h}` });
+  } catch (e) {
+    self.postMessage({ t: 'log', text: `osd: no font (${e?.message ?? e})` });
+  }
+}
+
+const m = await createFpvDroid({
     wsdrBulkStart,
     wsdrBulkStop,
     onEvent: (json) => self.postMessage({ t: 'ev', json }),
@@ -89,6 +120,7 @@ try {
   m._kp_init();
   mod = m;
   self.postMessage({ t: 'ready' });
+  loadOsdFont(m);
   for (const q of queue.splice(0)) handle(q);
 } catch (e) {
   self.postMessage({ t: 'fatal', msg: String(e?.message ?? e) });

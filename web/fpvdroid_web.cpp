@@ -10,7 +10,7 @@
 //   open                 bring the adapter up (~3 s) and watch at 20 MS/s (WebUSB cannot carry 40)
 //   close | idle
 //   scan [MHZ]           scan, then watch MHZ if found (or anyway), else the pilot being watched / the strongest
-//   watch MHZ
+//   watch MHZ [hdz]      watch a channel; "hdz" decodes it as HDZero, otherwise analog
 //   test RATE_SEL SECS   stream test (?debug)
 #include <emscripten.h>
 #include <emscripten/threading.h>
@@ -136,8 +136,9 @@ void run(const std::string &line) {
       reply(op, true, "scanning");
     } else if (op == "watch") {
       double mhz = 0;
-      in >> mhz;
-      g_radio->watch(mhz * 1e6);
+      std::string kind;
+      in >> mhz >> kind;   // optional "hdz": watch as HDZero, else analog
+      g_radio->watch(mhz * 1e6, kind == "hdz" ? kp::Kind::Hdz : kp::Kind::Analog);
       reply(op, true, "watching");
     } else if (op == "picture") {
       // comb smooth strips  (0/1 each): PictureOpts handed to the decoder
@@ -248,5 +249,11 @@ EMSCRIPTEN_KEEPALIVE void kp_cmd(const char *line) {
 
 // The page painted the last frame.
 EMSCRIPTEN_KEEPALIVE void kp_frame_ack() { g_frame_busy = false; }
+
+// HDZero OSD font (0xAARRGGBB pixels in the wasm heap, w x h), handed over once at startup (worker decodes the
+// goggles' BTFL_000.bmp). Mirrors Android's Engine.setOsdFont; without a font no OSD is drawn.
+EMSCRIPTEN_KEEPALIVE void kp_set_osd_font(const uint32_t *argb, int w, int h) {
+  if (g_radio) g_radio->set_osd_font(argb, w, h);
+}
 
 }  // extern "C"

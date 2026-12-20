@@ -28,7 +28,7 @@
   <!-- Android-style status line over the menu -->
   <div id="status-line" class="glass" hidden>
     <span id="status-dot" class="dot"></span>
-    <span id="status-title">fpvDROID</span>
+    <span id="status-title">fpvDROID-BY XYY增补和汉化</span>
     <span id="status-detail" class="dim"></span>
   </div>
 
@@ -41,7 +41,7 @@
 
   <!-- the start card: connecting, scanning, errors -->
   <div id="card" class="panel">
-    <h1>fpvDROID</h1>
+    <h1>fpvDROID-BY XYY增补和汉化</h1>
     <p class="lead" id="card-text">在浏览器中接收模拟 FPV 图传。</p>
     <div id="card-progress" class="progress" hidden><div></div><span></span></div>
     <div class="actions">
@@ -72,6 +72,8 @@
         <div class="split-content">
           <section class="page" data-page="channel">
             <div class="section-head"><h2>信道</h2><button id="scan" class="primary">扫描</button></div>
+            <div class="opt-row"><span>系统</span><div class="seg" id="ch-system">
+              <button data-v="analog" class="on">模拟</button><button data-v="hdzero">HDZero</button></div></div>
             <div id="band-picker" class="bands" role="tablist" aria-label="频段"></div>
             <div id="scan-progress" class="progress" hidden><div></div><span></span></div>
             <div id="pilots"></div>
@@ -88,6 +90,7 @@
               <canvas id="spectrum" width="520" height="200" aria-label="频谱图"></canvas>
               <p class="small dim" id="spectrum-note">彩色刻度为所选系统的信道位置；色块为识别到的数字图传 / Wi-Fi，折线为接收电平。</p>
             </div>
+            <div id="spec-chips" class="chips" hidden></div>
           </section>
           <section class="page" data-page="view" hidden>
             <div class="section-head"><h2>画面</h2></div>
@@ -96,6 +99,7 @@
             <div class="opt-row"><span>适配</span><div class="seg" id="view-fit">
               <button data-v="fit" class="on">保持比例</button><button data-v="stretch">拉伸填满</button><button data-v="crop">裁剪填满</button></div></div>
             <div class="opt-row"><span>缩放</span><input type="range" id="view-scale" min="0.5" max="2" step="0.05" value="1"><b id="view-scale-val">1.00×</b></div>
+            <div class="opt-row" id="g-scale-row" hidden><span>缩放（眼镜）</span><input type="range" id="view-g-scale" min="0.5" max="1.5" step="0.05" value="1"><b id="view-g-scale-val">1.00×</b></div>
             <div class="opt-row"><span>眼镜双目</span><label class="switch"><input type="checkbox" id="view-goggles"><span></span></label></div>
             <div class="opt-row" id="eye-spacing-row" hidden><span>瞳距</span><input type="range" id="view-eye" min="-1" max="1" step="0.05" value="0"><b id="view-eye-val">0.00</b></div>
             <div class="opt-row" id="eye-x-row" hidden><span>水平偏移</span><input type="range" id="view-eye-x" min="-1" max="1" step="0.05" value="0"><b id="view-eye-x-val">0.00</b></div>
@@ -116,8 +120,8 @@
             <div class="section-head"><h2>信号</h2></div>
             <div id="signal" class="signal-grid">
               <div><span class="dim">采样率</span><b id="sig-msps">–</b></div>
-              <div><span class="dim">增益</span><b id="sig-gain">–</b></div>
-              <div><span class="dim">分集天线</span><b id="sig-diversity">–</b></div>
+              <div><span class="dim">增益</span><b id="sig-gain-view">–</b></div>
+              <div><span class="dim">分集天线</span><b id="sig-diversity-view">–</b></div>
               <div><span class="dim">天线 A 信噪比</span><b id="sig-snr-a">–</b></div>
               <div><span class="dim">天线 B 信噪比</span><b id="sig-snr-b">–</b></div>
               <div><span class="dim">DSP 负载</span><b id="sig-dsp">–</b></div>
@@ -125,7 +129,9 @@
               <div><span class="dim">丢块</span><b id="sig-dropped">–</b></div>
               <div><span class="dim">重启</span><b id="sig-restarts">–</b></div>
               <div><span class="dim">链路状态</span><b id="sig-state">–</b></div>
+              <div><span class="dim">链路速度</span><b id="sig-usb">–</b></div>
             </div>
+            <p class="small warn" id="sig-advice" hidden></p>
             <div class="opt-row"><span>采样率</span><div class="seg" id="sig-rate">
               <button data-v="40" class="on">40 MS/s</button><button data-v="20">20 MS/s</button></div></div>
             <div class="opt-row" id="offset-row"><span>偏移调谐</span><label class="switch"><input type="checkbox" id="sig-offset" checked><span></span></label></div>
@@ -139,12 +145,29 @@
             <div class="section-head"><h2>录像</h2><button id="dvr-toggle" class="primary">开始录制</button></div>
             <div class="opt-row"><span>自动录像</span><label class="switch"><input type="checkbox" id="dvr-auto"><span></span></label></div>
             <div class="opt-row"><span>画质码率</span><div class="seg" id="dvr-quality">
-              <button data-v="low">省流</button><button data-v="balanced" class="on">均衡</button><button data-v="best">高清</button></div></div>
+              <button data-v="low">省流</button><button data-v="balanced" class="on">均衡</button><button data-v="best">高清</button><button data-v="custom">自定义…</button></div></div>
+            <div class="opt-row"><span>录像目录</span><div class="dir-row"><button id="dvr-dir-btn" class="primary secondary">选择文件夹</button><b id="dvr-dir-name" class="dim">未设置（使用下载目录）</b></div></div>
             <div class="opt-row"><span>录制状态</span><b id="dvr-state">未录制</b></div>
             <div class="opt-row"><span>时长</span><b id="dvr-time">00:00</b></div>
-            <p class="small dim" id="dvr-note">锁定模拟画面后自动起录、丢帧后自动停存；停止后自动下载 WebM 文件。浏览器编码能力有限，分辨率与帧率以实际为准。</p>
-            <p class="small dim" id="dvr-path">录像默认保存到浏览器的下载目录：macOS 为「下载」文件夹（~/Downloads），Windows 为「下载」文件夹（C:\Users\用户名\Downloads）；若浏览器开启了下载前询问位置，则按弹窗选择的目录保存。</p>
+            <p class="small dim" id="dvr-note">锁定模拟画面后自动起录、丢帧后自动停存；停止后自动保存 WebM 文件。浏览器编码能力有限，分辨率与帧率以实际为准。</p>
+            <p class="small dim" id="dvr-path">选择本地文件夹后，录像会静默写入该目录、不再弹下载提示；目录权限在本浏览器内保留。未选择文件夹时，保存到浏览器默认下载目录（macOS「下载」、Windows「下载」）。该目录选择仅支持 Chrome / Edge 等 Chromium 浏览器。</p>
           </section>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- custom bitrate dialog: an Mb/s figure, validated and falling back to balanced on bad input -->
+  <div id="bitrate-dialog" class="backdrop" hidden>
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="bitrate-title">
+      <div class="dialog-head"><span id="bitrate-title">录像码率（Mb/s）</span><button class="x" id="bitrate-x" aria-label="关闭">✕</button></div>
+      <div class="dialog-body">
+        <label class="opt-row"><span>码率（Mb/s）</span><input type="number" id="bitrate-input" min="0.5" max="25" step="0.5" inputmode="decimal" style="max-width:120px"></label>
+        <p class="small dim" id="bitrate-error" hidden></p>
+        <div class="actions" style="justify-content:flex-end; gap:8px; margin-top:12px;">
+          <button id="bitrate-balanced" class="primary secondary">使用均衡</button>
+          <button id="bitrate-cancel" class="primary secondary">取消</button>
+          <button id="bitrate-save" class="primary">保存</button>
         </div>
       </div>
     </div>

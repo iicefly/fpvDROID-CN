@@ -26,12 +26,39 @@ const store = {
   },
 };
 
+// ---- IndexedDB: 存不可序列化的句柄（如录像目录 FileSystemDirectoryHandle）----
+function idbOpen() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open('fpvdroid', 1);
+    req.onupgradeneeded = () => { if (!req.result.objectStoreNames.contains('kv')) req.result.createObjectStore('kv'); };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+async function idbGet(k) {
+  const db = await idbOpen();
+  return new Promise((resolve, reject) => {
+    const t = db.transaction('kv', 'readonly').objectStore('kv').get(k);
+    t.onsuccess = () => resolve(t.result);
+    t.onerror = () => reject(t.error);
+  });
+}
+async function idbSet(k, v) {
+  const db = await idbOpen();
+  return new Promise((resolve, reject) => {
+    const t = db.transaction('kv', 'readwrite').objectStore('kv').put(v, k);
+    t.onsuccess = () => resolve();
+    t.onerror = () => reject(t.error);
+  });
+}
+
 // ---- View: layout (aspect / fit / scale / goggles / offsets / brightness) ----
 const view = {
   aspect: store.get('view.aspect', '4:3'),
   fit: store.get('view.fit', 'fit'),
   scale: store.get('view.scale', 1),
   goggles: store.get('view.goggles', false),
+  gogglesScale: store.get('view.gogglesScale', 1),
   eye: store.get('view.eye', 0),
   eyeX: store.get('view.eyeX', 0),
   eyeY: store.get('view.eyeY', 0),
@@ -50,7 +77,8 @@ function applyView() {
   else { w = `min(${vw}, calc(${vh} * ${ar}))`; h = `min(${vh}, calc(${vw} / ${ar}))`; }
   videoEl.style.width = w; videoEl.style.height = h;
   videoEl.style.objectFit = view.fit === 'crop' ? 'cover' : view.fit === 'stretch' ? 'fill' : 'contain';
-  const s = view.scale;
+  // Android: goggles use their own size (gogglesScale) in place of the ordinary scale
+  const s = view.goggles ? view.gogglesScale : view.scale;
   // Android Goggles: eyeShift 瞳距(±0.08 宽), offsetX 左右(±0.1 宽), offsetY 上下(±0.2 高)
   const tx = view.goggles ? `${view.eye * 50 + view.eyeX * 100}%` : '-50%';
   const ty = view.goggles ? `${view.eyeY * 100}%` : '-50%';
@@ -75,16 +103,22 @@ $('view-scale').oninput = (e) => {
   view.scale = Number(e.target.value); store.set('view.scale', view.scale);
   $('view-scale-val').textContent = `${view.scale.toFixed(2)}×`; applyView();
 };
-// 眼镜三行：瞳距 / 水平偏移 / 垂直偏移，随双目开关显隐
+// 眼镜三行：瞳距 / 水平偏移 / 垂直偏移，随双目开关显隐；眼镜下改用独立缩放行，普通缩放行收起
 function syncEyeRows() {
   const on = view.goggles;
   $('eye-spacing-row').hidden = !on;
   $('eye-x-row').hidden = !on;
   $('eye-y-row').hidden = !on;
+  $('g-scale-row').hidden = !on;
+  $('view-scale').closest('.opt-row').hidden = on;
 }
 $('view-goggles').onchange = (e) => {
   view.goggles = e.target.checked; store.set('view.goggles', view.goggles);
   syncEyeRows(); applyView();
+};
+$('view-g-scale').oninput = (e) => {
+  view.gogglesScale = Number(e.target.value); store.set('view.gogglesScale', view.gogglesScale);
+  $('view-g-scale-val').textContent = `${view.gogglesScale.toFixed(2)}×`; applyView();
 };
 $('view-eye').oninput = (e) => {
   view.eye = Number(e.target.value); store.set('view.eye', view.eye);
@@ -117,6 +151,7 @@ $('view-brightness').oninput = (e) => {
 };
 // restore stored controls
 $('view-scale').value = view.scale; $('view-scale-val').textContent = `${view.scale.toFixed(2)}×`;
+$('view-g-scale').value = view.gogglesScale; $('view-g-scale-val').textContent = `${view.gogglesScale.toFixed(2)}×`;
 $('view-goggles').checked = view.goggles; syncEyeRows();
 $('view-eye').value = view.eye; $('view-eye-val').textContent = view.eye.toFixed(2);
 $('view-eye-x').value = view.eyeX; $('view-eye-x-val').textContent = view.eyeX.toFixed(2);
@@ -165,12 +200,13 @@ function renderStatusLine(s) {
   const mode = s?.mode || (preview ? 'preview' : 'idle');
   const watching = mode === 'watch';
   dot.className = 'dot' + (s?.rx_state === 'error' ? ' err' : watching || mode === 'scan' || mode === 'sweep' ? ' on' : '');
-  title.textContent = watching ? `${$('osd-ch').textContent} · ${$('osd-mhz').textContent}` : (preview ? '预览模式' : 'fpvDROID');
+  title.textContent = watching ? `${$('osd-ch').textContent} · ${$('osd-mhz').textContent}` : (preview ? '预览模式' : 'fpvDROID-BY XYY增补和汉化');
   const parts = [];
   if (watching) {
     if (s?.video?.std) parts.push(s.video.std);
     if (s?.snr_db != null) parts.push(`${Math.round(s.snr_db)} dB`);
     if (s?.video?.fps) parts.push(`${Math.round(s.video.fps)} fps`);
+    if (s?.usb3 != null) parts.push(s.usb3 ? 'USB 3' : 'USB 2');
     if (latencyMs != null) parts.push(`${Math.round(latencyMs)} ms`);
   }
   if (mode === 'scan') parts.push('扫描中');
@@ -182,13 +218,54 @@ function renderStatusLine(s) {
 let dvrRecorder = null, dvrChunks = [], dvrStartedAt = 0, dvrTimer = null;
 // 码率档位（bps），对齐 Android DvrFormat 省流/均衡/高清三档；Web 端走浏览器 VP8/VP9，无硬件编码选型
 const DVR_BITRATE = { low: 4_000_000, balanced: 8_000_000, best: 14_000_000 };
+const DVR_CUSTOM_MIN = 500_000, DVR_CUSTOM_MAX = 25_000_000;
 const dvr = {
   auto: store.get('dvr.auto', false),
   quality: store.get('dvr.quality', 'balanced'),
+  customBps: store.get('dvr.customBps', 6_000_000),
 };
+function dvrBps() { return dvr.quality === 'custom' ? dvr.customBps : DVR_BITRATE[dvr.quality] || DVR_BITRATE.balanced; }
 function dvrTick() {
   const s = Math.floor((performance.now() - dvrStartedAt) / 1000);
   $('dvr-time').textContent = `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+}
+// ---- 录像保存目录：File System Access API 直写本地文件夹，句柄存 IndexedDB；不支持时回退浏览器下载 ----
+const dirPickerSupported = typeof window.showDirectoryPicker === 'function';
+let dvrDirHandle = null;
+function syncDirLabel() {
+  $('dvr-dir-name').textContent = dvrDirHandle ? dvrDirHandle.name : '未设置（使用下载目录）';
+}
+async function restoreDir() {
+  try { dvrDirHandle = await idbGet('dvr.dir') || null; } catch { dvrDirHandle = null; }
+  syncDirLabel();
+}
+function dirGranted() {
+  try { return !!dvrDirHandle && dvrDirHandle.queryPermission({ mode: 'readwrite' }) === 'granted'; }
+  catch { return false; }
+}
+async function pickDir() {
+  if (!dirPickerSupported) { $('dvr-state').textContent = '当前浏览器不支持选择目录'; return; }
+  try {
+    const h = await showDirectoryPicker({ mode: 'readwrite' });
+    dvrDirHandle = h;
+    try { await idbSet('dvr.dir', h); } catch {}
+    syncDirLabel();
+  } catch { /* 用户取消选择，保持原目录 */ }
+}
+async function writeWebmToDir(blob, name) {
+  if (!dirGranted()) return false;
+  const fh = await dvrDirHandle.getFileHandle(name, { create: true });
+  const w = await fh.createWritable();
+  await w.write(blob);
+  await w.close();
+  return true;
+}
+function downloadWebm(blob, name) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
 function dvrStart() {
   if (preview) { $('dvr-state').textContent = '预览态不可录制'; return; }
@@ -196,16 +273,16 @@ function dvrStart() {
   const mime = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'].find((m) => MediaRecorder.isTypeSupported(m));
   if (!mime) { $('dvr-state').textContent = '浏览器不支持录制'; return; }
   dvrChunks = [];
-  dvrRecorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: DVR_BITRATE[dvr.quality] || DVR_BITRATE.balanced });
+  dvrRecorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: dvrBps() });
   dvrRecorder.ondataavailable = (e) => { if (e.data.size) dvrChunks.push(e.data); };
-  dvrRecorder.onstop = () => {
+  dvrRecorder.onstop = async () => {
     const blob = new Blob(dvrChunks, { type: 'video/webm' });
-    const a = document.createElement('a');
     const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-    a.href = URL.createObjectURL(blob);
-    a.download = `${stamp}.webm`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    const name = `${stamp}.webm`;
+    let saved = false;
+    try { saved = await writeWebmToDir(blob, name); } catch { saved = false; }
+    if (!saved) downloadWebm(blob, name);
+    $('dvr-state').textContent = saved ? `已保存到文件夹` : '已保存下载';
   };
   dvrRecorder.start(250);
   dvrStartedAt = performance.now();
@@ -217,7 +294,7 @@ function dvrStop() {
   if (dvrRecorder && dvrRecorder.state !== 'inactive') dvrRecorder.stop();
   dvrRecorder = null;
   clearInterval(dvrTimer);
-  $('dvr-state').textContent = '已保存下载';
+  $('dvr-state').textContent = '保存中…';
   $('dvr-toggle').textContent = '开始录制';
 }
 // 自动录像：画面锁定起录；丢帧/失锁后停存（对齐 Android autoRecord 的锁定起录、淡出停存）
@@ -228,20 +305,63 @@ function dvrAutoOnStatus(s) {
   else if (!locked && dvrRecorder) dvrStop();
 }
 $('dvr-toggle').onclick = () => (dvrRecorder ? dvrStop() : dvrStart());
+$('dvr-dir-btn').onclick = pickDir;
 $('dvr-auto').onchange = () => {
   dvr.auto = $('dvr-auto').checked;
   store.set('dvr.auto', dvr.auto);
   if (!dvr.auto && dvrRecorder) dvrStop();   // 关闭自动后不强制手动停录，仅清自动联动
 };
-document.querySelectorAll('#dvr-quality button').forEach((b) => {
-  b.classList.toggle('on', b.dataset.v === dvr.quality);
-  b.onclick = () => {
-    dvr.quality = b.dataset.v;
-    store.set('dvr.quality', dvr.quality);
-    document.querySelectorAll('#dvr-quality button').forEach((x) => x.classList.toggle('on', x === b));
-  };
+function syncDvrQuality() {
+  document.querySelectorAll('#dvr-quality button').forEach((b) => {
+    b.classList.toggle('on', b.dataset.v === dvr.quality);
+    if (b.dataset.v === 'custom') b.textContent = `自定义 · ${(dvr.customBps / 1e6).toFixed(1)} Mb/s`;
+  });
+}
+// 自定义码率弹窗：校验正的 Mb/s，非法则留在弹窗内提示；“使用均衡”直接回落均衡档
+const bitrateDlg = $('bitrate-dialog');
+function openBitrateDialog() {
+  $('bitrate-input').value = (dvr.customBps / 1e6).toFixed(1);
+  $('bitrate-error').hidden = true;
+  bitrateDlg.hidden = false;
+  $('bitrate-input').focus();
+}
+function closeBitrateDialog() { bitrateDlg.hidden = true; }
+function parseCustomBps(text) {
+  const t = String(text).trim().replace(',', '.');
+  if (!/^\d+(\.\d+)?$/.test(t)) return null;
+  const v = Number(t);
+  if (!Number.isFinite(v) || v <= 0) return null;
+  return Math.round(v * 1e6);
+}
+$('dvr-quality').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-v]');
+  if (!b) return;
+  if (b.dataset.v === 'custom') { openBitrateDialog(); return; }
+  dvr.quality = b.dataset.v;
+  store.set('dvr.quality', dvr.quality);
+  syncDvrQuality();
 });
+$('bitrate-save').onclick = () => {
+  const bps = parseCustomBps($('bitrate-input').value);
+  if (bps == null || bps < DVR_CUSTOM_MIN || bps > DVR_CUSTOM_MAX) {
+    $('bitrate-error').hidden = false;
+    $('bitrate-error').textContent = '请输入正的码率（Mb/s，0.5–25）';
+    return;
+  }
+  dvr.customBps = bps; dvr.quality = 'custom';
+  store.set('dvr.customBps', bps); store.set('dvr.quality', 'custom');
+  syncDvrQuality(); closeBitrateDialog();
+};
+$('bitrate-cancel').onclick = closeBitrateDialog;
+$('bitrate-x').onclick = closeBitrateDialog;
+$('bitrate-balanced').onclick = () => {
+  dvr.quality = 'balanced'; store.set('dvr.quality', 'balanced');
+  syncDvrQuality(); closeBitrateDialog();
+};
+bitrateDlg.addEventListener('pointerdown', (e) => { if (e.target === bitrateDlg) closeBitrateDialog(); });
+syncDvrQuality();
 $('dvr-auto').checked = dvr.auto;
+restoreDir();
 
 // ---- standard analog channels (native/dsp/spectrum.cpp fpv_channels / nearest_channel) ----
 const CHANNELS = {
@@ -338,7 +458,8 @@ let switching = false; // the USB 3 switch: the adapter disconnects on purpose
 let scanFrom = null;   // 'card' | 'settings' while a scan runs
 let last = null;       // the latest status
 let preview = false;   // true: entered the UI without a receiver, no WASM/USB commands
-let band = 'R';        // selected channel band for the Channel list
+// 信道页观看系统：模拟（analog）或 HDZero（hdzero）；band 为当前频段
+const ch = { system: store.get('ch.system', 'analog'), band: store.get('ch.band', 'R') };
 function setPhase(p) {
   phase = p;
   const watching = p === 'watching';
@@ -513,7 +634,9 @@ function onStatus(e) {
     $('osd-lat').textContent = latencyMs == null ? '– ms' : `${Math.round(latencyMs)} ms`;
   }
   renderPilots(s);
+  keepingUp(s, s.mode === 'watch', performance.now());
   renderSignal(s);
+  renderAdvice(s);
   renderStatusLine(s);
   dvrAutoOnStatus(s);
   stopSpectrumOnModeChange();
@@ -523,31 +646,76 @@ function onStatus(e) {
 
 // ---- settings: Channels ----
 const BAND_LABELS = { A: 'A 组', B: 'B 组', E: 'E 组', F: 'F 组', R: 'Raceband', L: 'Lowband' };
+const HDZ_BAND_LABELS = { R: 'Raceband', L: 'Lowband' };
+// HDZero 两组信道（对齐原生 kHdzChannels / Android HdzBand），按频率升序：
+// Raceband = R1 R2 E1 R3 F1 F2 R4 F4 R5 R6 R7 R8；Lowband = L1–L8。
+const HDZ_CHANNELS = {
+  R: [
+    { name: 'R1', mhz: 5658 }, { name: 'R2', mhz: 5695 }, { name: 'E1', mhz: 5705 },
+    { name: 'R3', mhz: 5732 }, { name: 'F1', mhz: 5740 }, { name: 'F2', mhz: 5760 },
+    { name: 'R4', mhz: 5769 }, { name: 'F4', mhz: 5800 }, { name: 'R5', mhz: 5806 },
+    { name: 'R6', mhz: 5843 }, { name: 'R7', mhz: 5880 }, { name: 'R8', mhz: 5917 },
+  ],
+  L: CHANNELS.L.map((f, i) => ({ name: `L${i + 1}`, mhz: f })),
+};
+function channelBands() { return ch.system === 'hdzero' ? ['R', 'L'] : Object.keys(CHANNELS); }
+function hdzChannel(mhz) {
+  let best = null, bd = 6;
+  for (const list of Object.values(HDZ_CHANNELS)) for (const c of list) {
+    const d = Math.abs(c.mhz - mhz);
+    if (d < bd - 0.01) { bd = d; best = c; }
+  }
+  return best;
+}
 function renderBands() {
   const el = $('band-picker');
-  const rows = Object.keys(CHANNELS).map((b) =>
-    `<button data-band="${b}" class="${b === band ? 'on' : ''}" role="tab" aria-selected="${b === band}">${BAND_LABELS[b]}</button>`);
+  const labels = ch.system === 'hdzero' ? HDZ_BAND_LABELS : BAND_LABELS;
+  const rows = channelBands().map((b) =>
+    `<button data-band="${b}" class="${b === ch.band ? 'on' : ''}" role="tab" aria-selected="${b === ch.band}">${labels[b]}</button>`);
   if (el.dataset.html !== rows.join('')) {
     el.innerHTML = rows.join('');
     el.dataset.html = el.innerHTML;
   }
 }
 function channelsInBand(b) {
+  if (ch.system === 'hdzero') return HDZ_CHANNELS[b] || HDZ_CHANNELS.R;
   return CHANNELS[b].map((mhz, i) => ({ mhz, name: b + (i + 1) }));
+}
+// 信号在指定频段内的最近邻信道（对齐 Android Channels.nearest，容差 SAME_CHANNEL_MHZ=4 MHz）；超出返回 null
+function nearestInBand(mhz, band, maxOff = 4.0) {
+  const freqs = CHANNELS[band];
+  if (!freqs) return null;
+  let best = null, bd = maxOff;
+  freqs.forEach((f, i) => {
+    const off = Math.abs(f - mhz);
+    if (off < bd - 0.01) { bd = off; best = { name: band + (i + 1), mhz: f }; }
+  });
+  return best;
 }
 function renderPilots(s) {
   if ($('settings').hidden) return;
   const list = $('pilots');
-  const bandF = CHANNELS[band];
-  // Real pilots first, filtered to the selected band; when idle/preview, list the band's channels.
-  const real = (s.pilots || []).filter((p) => bandF.some((f) => Math.abs(p.mhz - f) < 2));
-  const base = real.length ? real : channelsInBand(band);
+  const hdz = ch.system === 'hdzero';
+  const chan = channelsInBand(ch.band);
+  // 归组口径（对齐 Android）：模拟飞行员按其信道名所属频段归类；无名信号取当前频段 4 MHz 内最近邻，
+  // 落在其它频段的信号不进入本列表，避免 A 组混入 R5、B 组混入 A1/R4/R5 这类跨频段串扰。
+  const found = s.pilots || [];
+  const real = found.filter((p) => {
+    if (hdz) return true;
+    const letter = /^[A-Z]/.test(p.name || '') ? p.name[0] : null;
+    if (letter) return letter === ch.band;
+    return !!nearestInBand(p.mhz, ch.band);
+  });
+  const base = preview && hdz ? chan : (real.length ? real : chan);
   const rows = base.map((p) => {
     const on = s.mode === 'watch' && Math.abs(p.mhz * 1e6 - s.watch_hz) < 2e6;
-    const name = p.name || channelName(p.mhz);
+    const hdzRow = p.kind === 'hdzero' || hdz;
+    let name = p.name;
+    if (!name) name = hdzRow ? hdzChannel(p.mhz)?.name : nearestInBand(p.mhz, ch.band)?.name;
+    name = name || `${Math.round(p.mhz)}`;
     const snr = p.snr == null ? '–' : `${Math.round(p.snr)} dB`;
     const std = p.std ? ` · ${p.std}` : '';
-    return `<div class="row${on ? ' on' : ''}" data-mhz="${p.mhz}"><b>${name}</b>` +
+    return `<div class="row${on ? ' on' : ''}" data-mhz="${p.mhz}" data-hdz="${hdzRow ? 1 : 0}"><b>${name}</b>` +
       `<span>${Math.round(p.mhz)} MHz<span class="dim">${std}</span></span>` +
       `<span><span class="dim">信噪比</span> ${snr}</span><span class="tag">${on ? '观看中' : ''}</span></div>`;
   }).join('');
@@ -579,20 +747,45 @@ function syncOffsetRow() {
   $('offset-row').classList.toggle('disabled', off);
   $('sig-offset').disabled = off;
 }
+// 过载判断（对齐 Android KeepingUp）：队列/解码丢块增多或处理线程满载即告警，保持 5 秒；
+// 忙时丢块累计到阈值也判为跟不上。
+let queuedSeen = 0, heldUntil = 0, overload = false;
+function keepingUp(s, watching, now) {
+  const queued = (s.dropped || 0) + (s.decode_dropped || 0);
+  const load = Math.max(Number(s.dsp_load || 0), Number(s.decode_load || 0));
+  if (!watching) { queuedSeen = 0; heldUntil = 0; overload = false; return false; }
+  if (queued > queuedSeen || load > 0.95) heldUntil = now + 5000;
+  queuedSeen = queued;
+  overload = now < heldUntil || (s.late_busy || 0) >= 3;
+  return overload;
+}
+function renderAdvice(s) {
+  const el = $('sig-advice');
+  if (!el) return;
+  if (!overload) { el.hidden = true; return; }
+  const hdz = s.kind === 'hdzero';
+  let text = hdz ? '手机难以处理 HDZero，请将分集设为最佳或关闭。'
+    : '手机算力不足。请关闭梳状滤波或平滑扫描线，或将分集设为最佳或关闭。';
+  if (sig.rate === '40') text += '也可将采样率设为 20。';
+  el.textContent = text;
+  el.classList.toggle('bad', hdz);
+  el.hidden = false;
+}
 function fmtMsps(v) { return v == null ? '–' : `${Number(v).toFixed(0)} MS/s`; }
 function renderSignal(s) {
   if ($('settings').hidden) return;
   const ant = s.antennas || {};
   const set = (id, text, cls) => { const el = $(id); if (el) { el.textContent = text; if (cls !== undefined) el.className = cls; } };
   set('sig-msps', s.watch_msps ? `${Number(s.watch_msps).toFixed(0)} MS/s` : (s.fs ? `${Number(s.fs / 1e6).toFixed(0)} MS/s` : '–'));
-  set('sig-gain', s.gain_db == null ? '–' : `${Math.round(s.gain_db)} dB${s.gain_auto ? '（自动）' : '（手动）'}`);
-  set('sig-diversity', ant.diversity ? ({ off: '关闭', combine: '合并', best: '最佳' }[ant.diversity] || ant.diversity) : '–');
+  set('sig-gain-view', s.gain_db == null ? '–' : `${Math.round(s.gain_db)} dB${s.gain_auto ? '（自动）' : '（手动）'}`);
+  set('sig-diversity-view', ant.diversity ? ({ off: '关闭', combine: '合并', best: '最佳' }[ant.diversity] || ant.diversity) : '–');
   set('sig-snr-a', ant.snr_a == null ? '–' : `${Math.round(ant.snr_a)} dB`);
   set('sig-snr-b', ant.snr_b == null ? '–' : `${Math.round(ant.snr_b)} dB`);
   set('sig-dsp', s.dsp_load == null ? '–' : `${Math.round(Number(s.dsp_load) * 100)}%`);
   set('sig-decode', s.decode_load == null ? '–' : `${Math.round(Number(s.decode_load) * 100)}%`);
   set('sig-dropped', s.dropped == null ? '–' : `${s.dropped}（解码丢帧 ${s.decode_dropped ?? 0}）`);
   set('sig-restarts', s.restarts == null ? '–' : `${s.restarts}`);
+  set('sig-usb', s.usb3 == null ? '–' : (s.usb3 ? 'USB 3' : 'USB 2'));
   const state = s.rx_state || s.mode || '–';
   const stateText = { lost: '已拔出', error: '错误', idle: '空闲', scan: '扫描中', watch: '观看中', test: '测试中', sweep: '扫频中' }[state] || state;
   set('sig-state', s.fallback ? `${stateText}（已降级 20 MS/s）` : stateText);
@@ -646,10 +839,32 @@ $('sig-diversity').addEventListener('click', (e) => {
   document.querySelectorAll('#sig-diversity button').forEach((x) => x.classList.toggle('on', x === b));
   pushSignal();
 });
+function syncChSystem() {
+  document.querySelectorAll('#ch-system button').forEach((b) => b.classList.toggle('on', b.dataset.v === ch.system));
+}
+$('ch-system').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-v]');
+  if (!b) return;
+  ch.system = b.dataset.v;
+  store.set('ch.system', ch.system);
+  if (!channelBands().includes(ch.band)) ch.band = 'R';
+  store.set('ch.band', ch.band);
+  $('pilots-note').textContent = ch.system === 'hdzero'
+    ? 'HDZero 信道：Raceband / Lowband；点击信道即可观看对应 HDZero 图传。'
+    : '扫描 5.36–5.95 GHz（A、B、E、F、R、L 频段）寻找模拟图传，约 3 秒。';
+  syncChSystem();
+  renderBands();
+  renderPilots(last || {});
+});
+syncChSystem();
+$('pilots-note').textContent = ch.system === 'hdzero'
+  ? 'HDZero 信道：Raceband / Lowband；点击信道即可观看对应 HDZero 图传。'
+  : '扫描 5.36–5.95 GHz（A、B、E、F、R、L 频段）寻找模拟图传，约 3 秒。';
 $('band-picker').addEventListener('click', (e) => {
   const b = e.target.closest('button[data-band]');
   if (!b) return;
-  band = b.dataset.band;
+  ch.band = b.dataset.band;
+  store.set('ch.band', ch.band);
   renderBands();
   renderPilots(last || {});
 });
@@ -657,7 +872,8 @@ $('pilots').addEventListener('click', (e) => {
   const row = e.target.closest('.row');
   if (!row) return;
   if (preview) return; // demo list: no hardware to retune
-  cmd(`watch ${row.dataset.mhz}`);
+  const hdz = row.dataset.hdz === '1';
+  cmd(`watch ${row.dataset.mhz}${hdz ? ' hdz' : ''}`);
 });
 $('scan').onclick = () => {
   if (preview) return; // demo list: scan needs the adapter
@@ -696,9 +912,9 @@ const SPEC_DJI = [
   { title: 'O4', markers: [['CH1', 5768.5], ['CH2', 5789.5], ['CH3', 5814.5], ['40/60M', 5794.5, 1]] },
 ];
 const SPEC_HDZ = {
-  // R 组本身是 [name, mhz] 形式；额外的 E1/F1/F2/F4 按 [name, mhz] 补齐后再统一映射成 [name, mhz]
-  R: CHANNELS.R.map((mhz, i) => [`R${i + 1}`, mhz])
-    .concat([['E1', CHANNELS.E[0]], ['F1', CHANNELS.F[0]], ['F2', CHANNELS.F[1]], ['F4', CHANNELS.F[3]]]),
+  // 与原生 kHdzChannels 一致，按频率升序：R1 R2 E1 R3 F1 F2 R4 F4 R5 R6 R7 R8
+  R: [['R1', 5658], ['R2', 5695], ['E1', 5705], ['R3', 5732], ['F1', 5740], ['F2', 5760],
+    ['R4', 5769], ['F4', 5800], ['R5', 5806], ['R6', 5843], ['R7', 5880], ['R8', 5917]],
   L: CHANNELS.L.map((f, i) => [`L${i + 1}`, f]),
 };
 const spec = {
@@ -709,12 +925,12 @@ const spec = {
 // 当前方案的刻度：{ name, mhz, wide }[]；频段方案随系统/频段变化
 function specMarkers() {
   if (spec.system === 'dji') return SPEC_DJI[spec.djiModel].markers.map(([name, mhz, wide]) => ({ name, mhz, wide: !!wide }));
-  if (spec.system === 'hdzero') return SPEC_HDZ[spec.band] || SPEC_HDZ.R;
+  if (spec.system === 'hdzero') return (SPEC_HDZ[spec.band] || SPEC_HDZ.R).map(([name, mhz]) => ({ name, mhz, wide: false }));
   return CHANNELS[spec.band].map((mhz, i) => ({ name: `${spec.band}${i + 1}`, mhz, wide: false }));
 }
-// 各方案扫频频段（Plans.LOW_SPAN / MAIN_SPAN）：Lowband 单独扫低端，其余主段
+// 各方案扫频频段（Plans.LOW_SPAN / MAIN_SPAN）：Lowband 单独扫低端，其余主段；模拟 L 与 HDZero Lowband 同为低端
 function specSpan() {
-  const low = spec.system === 'analog' && spec.band === 'L';
+  const low = spec.band === 'L';
   return low ? [5340, 5640] : [5635, 5955];
 }
 // 后端正扫频段（与 specSpan 对齐）：后端 sweep 目前扫全段，方案切换时不改变后端扫频范围。
@@ -812,7 +1028,56 @@ function renderSpectrum() {
       ctx.beginPath(); ctx.arc(x(c.mhz), y(c.snr), 3.5, 0, Math.PI * 2); ctx.fill();
     }
   }
+  renderSpecChips();
 }
+// 频谱下方的 chips：在播载波可点击调谐；Wi-Fi / 数字图传标注占用中或空闲，不可观看
+function renderSpecChips() {
+  const el = $('spec-chips');
+  if (!el) return;
+  const parts = [];
+  if (spectrumData) {
+    const [lo, hi] = specSpan();
+    for (const c of (spectrumData.carriers || [])) {
+      if (c.mhz < lo || c.mhz > hi) continue;   // 只保留当前频段窗口内的载波
+      const name = channelName(c.mhz) || `${Math.round(c.mhz)}`;
+      parts.push({ name, note: c.snr == null ? '' : `${Math.round(c.snr)} dB`, mhz: c.mhz, tunable: true, wifi: false });
+    }
+    for (const s of (spectrumData.signals || [])) {
+      if (s.hi_mhz < lo || s.lo_mhz > hi) continue;   // 占用/空闲色块与窗口有重叠才列出
+      const wifi = s.kind === 'wifi';
+      const name = wifi ? 'Wi-Fi' : (s.label || s.kind);
+      const note = wifi ? (s.active ? '占用中' : '空闲') : '';
+      parts.push({ name, note, mhz: (s.lo_mhz + s.hi_mhz) / 2, tunable: false, wifi });
+    }
+  }
+  const watching = last && last.mode === 'watch';
+  el.hidden = parts.length === 0;
+  el.innerHTML = parts.map((p, i) => {
+    const on = watching && Math.abs(p.mhz * 1e6 - last.watch_hz) < 2e6;
+    return `<button class="chip${p.wifi ? ' wifi' : ''}${on ? ' on' : ''}" data-i="${i}">${p.name}${p.note ? `<span class="note">${p.note}</span>` : ''}</button>`;
+  }).join('');
+  el._parts = parts;
+}
+let analogOnlyTimer = null;
+function flashAnalogOnly() {
+  const note = $('spectrum-note');
+  note.textContent = '该信道为数字图传，浏览器端仅可观看模拟 / HDZero 图传';
+  clearTimeout(analogOnlyTimer);
+  analogOnlyTimer = setTimeout(() => {
+    note.textContent = '彩色刻度为所选系统的信道位置；色块为识别到的数字图传 / Wi-Fi，折线为接收电平。';
+  }, 3000);
+}
+$('spec-chips').addEventListener('click', (e) => {
+  const b = e.target.closest('.chip');
+  if (!b) return;
+  const p = $('spec-chips')._parts?.[Number(b.dataset.i)];
+  if (!p) return;
+  if (p.tunable) {
+    if (!preview) cmd(`watch ${p.mhz}`);
+  } else {
+    flashAnalogOnly();
+  }
+});
 function startSpectrumPoll() {
   stopSpectrumPoll();
   cmd('spectrum');
@@ -914,7 +1179,8 @@ $('guide-link').onclick = (e) => {
 };
 for (const b of document.querySelectorAll('.backdrop')) {
   b.addEventListener('pointerdown', (e) => e.target === b && closeDialogs());
-  b.querySelector('[data-close]').onclick = closeDialogs;
+  const closeBtn = b.querySelector('[data-close]');
+  if (closeBtn) closeBtn.onclick = closeDialogs;
 }
 
 // ---- OSD pill: drag from anywhere but the ✕, hide / show ----
