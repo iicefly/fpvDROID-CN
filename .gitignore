@@ -18,4 +18,5 @@ docs/superpowers/
 # Electron desktop shell (node_modules / packaged output)
 desktop/electron/node_modules/
 desktop/electron/dist/
+desktop/electron/dist-win/
 desktop/electron/renderer/
