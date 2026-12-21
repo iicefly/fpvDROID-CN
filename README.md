@@ -29,6 +29,7 @@ Release 资产在 GitHub Releases 页面提供：
 |---|---|---|
 | Android APK | arm64-v8a，Android 10+ | debug 签名，可直接装机核对中文界面 |
 | macOS DMG | Apple Silicon（arm64） | Electron 壳，**未签名、未公证**，首次打开需在系统设置中允许 |
+| Windows EXE | x64 | Electron 壳 NSIS 安装包，**未签名**，首跑 SmartScreen 需手动允许；网卡先按站内「网卡驱动设置」绑 WinUSB 驱动 |
 | Web 在线站点 | Chrome / Edge 新版 | 经 GitHub Pages 自动部署的 HTTPS 站点，浏览器直接打开即可（见下文「在线部署」） |
 | Web 站点压缩包 | 任意现代浏览器（Chrome / Edge） | 含 WASM 的静态站点，解压后用本地静态服务器打开 |
 
