@@ -1,0 +1,63 @@
+# On every push to main: build the web (WASM / WebUSB) site from source with the nix web toolchain,
+# then publish it to GitHub Pages. The site is served over HTTPS, which counts as a secure context
+# (WebUSB requires it); COOP/COEP cross-origin isolation (WASM threads / SharedArrayBuffer) is added
+# by build/web/site/coi-serviceworker.js, because GitHub Pages cannot send those headers itself.
+#
+# One-time setup (manual, in the repo): Settings → Pages → Source = "GitHub Actions".
+# The deployed URL is https://<owner>.github.io/<repo>/  (WebUSB works in Chrome / Edge only).
+name: pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# a newer push cancels the run before it; the newer run then deploys the fresher site
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # devourer only: its own submodules are vendor driver trees the build does not use
+      - name: Submodules
+        run: |
+          git submodule update --init third_party/libusb third_party/wifi-sdr
+          git -C third_party/wifi-sdr submodule update --init external/devourer
+
+      - uses: cachix/install-nix-action@v31
+      # the Nix store between runs: the mipsel cross binutils are not in cache.nixos.org (built from source)
+      - uses: DeterminateSystems/magic-nix-cache-action@v15
+        with:
+          use-flakehub: false
+
+      # the web toolchain (emscripten, nodejs, cmake, ninja, mipsel binutils) comes from shell.nix --arg web true
+      - name: Build web site
+        run: nix-shell --arg web true --run "scripts/build-web.sh"
+
+      - uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/web/site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

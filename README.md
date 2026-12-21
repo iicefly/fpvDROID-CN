@@ -29,6 +29,7 @@ Release 资产在 GitHub Releases 页面提供：
 |---|---|---|
 | Android APK | arm64-v8a，Android 10+ | debug 签名，可直接装机核对中文界面 |
 | macOS DMG | Apple Silicon（arm64） | Electron 壳，**未签名、未公证**，首次打开需在系统设置中允许 |
+| Web 在线站点 | Chrome / Edge 新版 | 经 GitHub Pages 自动部署的 HTTPS 站点，浏览器直接打开即可（见下文「在线部署」） |
 | Web 站点压缩包 | 任意现代浏览器（Chrome / Edge） | 含 WASM 的静态站点，解压后用本地静态服务器打开 |
 
 > Web / WebUSB 路线下，Windows 首次使用需先用 Zadig 把网卡替换为 WinUSB 驱动（站点内「网卡驱动设置」有引导）；
@@ -143,6 +144,18 @@ gradle :app:testDebugUnitTest --tests com.fpvdroid.app.MenuScreenshotTest -Pshot
 scripts/build-web.sh        # Emscripten 编 libusb + wifi-sdr → fpvdroid.js/.wasm → build/web/site
 node web/serve.mjs         # http://127.0.0.1:8080（带 COOP/COEP 跨域隔离头）
 ```
+
+#### 在线部署（GitHub Pages）
+
+`.github/workflows/pages.yml` 在每次推送到 `main`（或手动触发）时，用 nix 的 web 工具链从源码重新编译 WASM，把 `build/web/site` 发布到 GitHub Pages。
+
+- **一次性设置**：仓库 **Settings → Pages → Source** 选择 **GitHub Actions**（工作流无法替你改这一项）。
+- **访问地址**：部署完成后为 `https://iicefly.github.io/fpvDROID-CN/`（HTTPS，满足 WebUSB 所需的安全上下文）。
+- **浏览器要求**：仅支持 **Chrome / Edge** 新版；Safari、Firefox 不支持 WebUSB，无法认领网卡。
+- **跨电脑使用**：在这台 Mac、其他 Mac 或 Windows 上，打开同一 HTTPS 地址 → 插网卡 → 在浏览器设备选择器中授权即可，无需安装套壳应用。
+  - macOS 无需额外驱动；Windows 首次使用需先按站内「网卡驱动设置」用 Zadig 把网卡替换为 WinUSB 驱动；
+  - WebUSB 授权按「浏览器 + 来源地址」记住，换浏览器、清除站点数据或地址变化后需重新选一次设备；
+  - 不能双击 `index.html`（file:// 非安全上下文），也不要用局域网 IP 直连；COOP/COEP 跨域隔离由站内 `coi-serviceworker.js` 在 Pages 上补头（GitHub Pages 本身不发这两个头，首次进入会自动刷新一次）。
 
 ### Electron 桌面壳
 
