@@ -27,11 +27,11 @@ Release 资产在 GitHub Releases 页面提供：
 
 | 产物 | 平台 / 架构 | 说明 |
 |---|---|---|
-| Android APK | arm64-v8a，Android 10+ | debug 签名，可直接装机核对中文界面 |
-| macOS DMG | Apple Silicon（arm64） | Electron 壳，**未签名、未公证**，首次打开需在系统设置中允许 |
-| Windows EXE | x64 | Electron 壳 NSIS 安装包，**未签名**，首跑 SmartScreen 需手动允许；网卡先按站内「网卡驱动设置」绑 WinUSB 驱动 |
-| Web 在线站点 | Chrome / Edge 新版 | 经 GitHub Pages 自动部署的 HTTPS 站点，浏览器直接打开即可（见下文「在线部署」） |
-| Web 站点压缩包 | 任意现代浏览器（Chrome / Edge） | 含 WASM 的静态站点，解压后用本地静态服务器打开 |
+| [Android APK](https://github.com/iicefly/fpvDROID-CN/releases/download/v0.1.2-zh.1/fpvDROID-zh-0.1.2-android-arm64.apk) | arm64-v8a，Android 10+ | debug 签名，可直接装机核对中文界面 |
+| [macOS DMG](https://github.com/iicefly/fpvDROID-CN/releases/download/v0.1.2-zh.1/fpvDROID-zh-1.0.0-mac-arm64.dmg) | Apple Silicon（arm64） | Electron 壳，**未签名、未公证**，首次打开需在系统设置中允许 |
+| [Windows EXE](https://github.com/iicefly/fpvDROID-CN/releases/download/v0.1.2-zh.1/fpvDROID-zh-1.0.0-win-x64.exe) | x64 | Electron 壳 NSIS 安装包，**未签名**，首跑 SmartScreen 需手动允许；网卡先按站内「网卡驱动设置」绑 WinUSB 驱动 |
+| [Web 在线站点](https://iicefly.github.io/fpvDROID-CN/) | Chrome / Edge 新版 | 经 GitHub Pages 自动部署的 HTTPS 站点，浏览器直接打开即可（见下文「在线部署」） |
+| [Web 站点压缩包](https://github.com/iicefly/fpvDROID-CN/releases/download/v0.1.2-zh.1/fpvDROID-zh-web-site.zip) | 任意现代浏览器（Chrome / Edge） | 含 WASM 的静态站点，解压后用本地静态服务器打开 |
 
 > Web / WebUSB 路线下，Windows 首次使用需先用 Zadig 把网卡替换为 WinUSB 驱动（站点内「网卡驱动设置」有引导）；
 > Linux 需屏蔽内核对该网卡的驱动占用并配置 udev 规则；macOS 无需额外设置。
